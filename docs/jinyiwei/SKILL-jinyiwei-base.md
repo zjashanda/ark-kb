@@ -287,21 +287,7 @@ profile 不是一次写完的：**真实日志里总有没覆盖的标记，每�
 
 自愈必须留证据：`[ANOMALY] code=... action=skip|reconnect|degrade detail=...`，汇总带 `anomalies/recovered` 计数；同一 code 连续 3 次失败升级 `BLOCKED_*`；自愈不得掩盖真实故障或把异常刷成 PASS。
 
-### 时机
-
-- 每轮压测 / 每台设备跑完一轮之后；
-- 首次接入新项目、新芯片、新固件之后；
-- 任务收尾写结论之前（与 `finish_gate` 一起）。
-
-### 对照三方
-
-| 对照物 | 用途 |
-|---|---|
-| `markers/catalog.json`（79 个通用 code） | 决定归属哪个通用标记；能复用就复用，不新造 |
-| 当前 `profile.event_rules` | 判断已覆盖情况与覆盖质量 |
-| 当轮 `serial_logs/` 原始日志 | 唯一事实来源，逐行看，不看 `tool.log` 汇总 |
-
-### 四步
+## 标记位回填四步（接上）
 
 1. **机器发现**：`python -m lstest.scripts.marker_discovery --logs result/<时间戳>/serial_logs --catalog markers/catalog.json --profile <profile>`，看 `[可新增]` / `[疑似失效]` / `[未认领]`。
 2. **人工判值不值**：能否反映设备状态或动作结果、是否参与 PASS/FAIL、能否与其他标记构成时序链；三条都不满足的纯噪声不加。
@@ -331,8 +317,7 @@ profile 不是一次写完的：**真实日志里总有没覆盖的标记，每�
 
 ## 长任务引擎（强制）
 
-任何**超过单次工具调用时长**的任务（多轮压测、长时间监控、OTA 持续观察），必须用 lstest 公共引擎，
-**禁止自己写 while 循环**、禁止把长过程阻塞在一个工具调用里。
+任何**超过单次工具调用时长**的任务（多轮压测、长时间监控、OTA 持续观察），必须用 lstest 公共引擎，**禁止自己写 while 循环**、禁止把长过程阻塞在一个工具调用里。
 
 ### 三种场景，同一套命令
 
