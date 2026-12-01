@@ -266,12 +266,26 @@ profile 不是一次写完的：**真实日志里总有没覆盖的标记，每�
 
 ## 结果目录语义（强制）：一次任务执行 = 一个结果目录
 
-- 一次用户指令（执行任务）= 一个结果目录，由触发方启动时确定并固定（`LSTEST_RUN_DIR`），传给所有子进程；
+- 一次用户指令（执行任务）= 一个结果目录，按 `task_id` 隔离，由触发方显式指定（`--run-dir`）；**不要用进程级全局 `LSTEST_RUN_DIR`**，同机多任务会串台；
+- 目录稳定靠「进程不退出」：读串口/解析/状态机/播报必须内部容灾，异常在循环内消化；真重启才可能新建目录，必须记 `[TASK] restart pid=<new> reason=<crash|watchdog|manual>`；
 - **执行期间一律复用**：换轮次、单元收口、进程崩溃重启、watchdog 拉起、补跑，都写同一目录，不得新建 `-02` / `-03`；
 - **只有用户下达新指令才另起目录**：重新执行、修复后执行、增加需求执行；
 - 重启必须同目录记 `[TASK] restart pid=<new> reason=<crash|watchdog|manual>`，用于区分"重启"与"新任务"；
 - 串口只在进程启动时打开一次，一轮结束不关闭、不重开；只有进程真的退出才重连，并记录 `detach_reason`；
 - 收尾检查 `result/` 下是否只有本次目录，多个且非用户指令触发即 `RESULT_ROOT_EXTRA`。
+
+## 内部容灾（框架核心，强制）
+
+长驻脚本必须自己兜住小问题：**单行解析失败、设备时间戳异常、串口短暂掉线，都不许让进程退出**。进程一退，watchdog 拉起就换 PID、换目录、断整段采集，属框架缺陷。
+
+四条规则（参考 `serThead.py` 串口读线程、`otaPartitaForMidea.py` OTA 主循环）：
+
+1. **循环内 try/except + finally continue**：解析、正则、时间戳、编码异常全部在循环内消化，线程不死；
+2. **异常分类**：可恢复（解析/时间戳/编码）→ 记 `[ANOMALY] action=skip` 跳过继续；可重连（`SerialException`/`PermissionError`/`拒绝访问`）→ 有限重试重开端口；致命（磁盘满/证据不可写/lease 丢失/用户停止）→ 置 stop 并 `BLOCKED_*`；
+3. **外部数据先校验再使用**：时间戳、长度、数值做范围校验，越界降级（如改用采集时间并标注 `ts_source=collector`），不许抛异常；
+4. **每轮清状态**：轮次开始重置缓冲与去重窗口，防跨轮污染。
+
+自愈必须留证据：`[ANOMALY] code=... action=skip|reconnect|degrade detail=...`，汇总带 `anomalies/recovered` 计数；同一 code 连续 3 次失败升级 `BLOCKED_*`；自愈不得掩盖真实故障或把异常刷成 PASS。
 
 ### 时机
 
