@@ -139,6 +139,21 @@ status  = READY_FOR_MIKA
 
 **数量控制**：每个 plan_item 至少 1 条；同一 claim 跨轮只保留 1 条并累计 `hit_count`，避免几百条噪声。
 
+**plan_item 示例（OTA + 唤醒并行场景）**：
+
+| plan_item | 判据要点 | 反例 |
+|---|---|---|
+| OTA 单元完整性 | `ota_start→ota_config→dl_complete→upg_verify→app_end→ota_succ` 齐全且顺序正确 | 只有 `ota_succ` 就判成功 |
+| 唤醒并行动作 | OTA 期间每 20s 有 `[ACTION]`，设备有 `wakeup`/`wake_response` | 只看 ACTION 的 rc，不看设备 MARK |
+| 重启窗口 | `ota_succ` 到首个 `wakeup` 的时差，窗口内静默属正常 | 把窗口内无响应当成唤醒失败 |
+| **OTA 成功后唤醒** | 重启恢复后单独注入唤醒，须产生 `wakeup`/`asrResult`/`playStart→playStop` | 只有 `asrTimeout`；或用 OTA 期间的唤醒充当证据 |
+| 异常时间戳自愈 | 越界时间戳 → `[ANOMALY] degrade`，PID 不变、后续继续 | 进程退出/换目录 |
+| 串口重连 | 有限重试后恢复，`[ANOMALY] action=reconnect` | 直接退出等 watchdog |
+| 标记回填 | 新增/失效/未认领有结论与反例 | 只报 `MARK=n` |
+| 顺序约束 | 终态 `[MARK]` 早于 `[TASK] UNIT_END` | 结论先于证据 |
+
+> 「OTA 期间唤醒」与「OTA 成功后唤醒」必须分成两条：前者测**并行干扰**，后者测**功能恢复**，判据与反例都不同。
+
 ## 九、职责边界
 
 | 角色 | 做 | 不做 |
