@@ -301,14 +301,16 @@ profile 不是一次写完的：**真实日志里总有没覆盖的标记，每�
 
 长驻脚本必须自己兜住小问题：**单行解析失败、设备时间戳异常、串口短暂掉线，都不许让进程退出**。进程一退，watchdog 拉起就换 PID、换目录、断整段采集，属框架缺陷。
 
-四条规则（参考 `serThead.py` 串口读线程、`otaPartitaForMidea.py` OTA 主循环）：
+执行时必须做到（细则以 lstest `references/resilience.md` 为唯一真源，不在本手册重复维护）：
 
-1. **循环内 try/except + finally continue**：解析、正则、时间戳、编码异常全部在循环内消化，线程不死；
-2. **异常分类**：可恢复（解析/时间戳/编码）→ 记 `[ANOMALY] action=skip` 跳过继续；可重连（`SerialException`/`PermissionError`/`拒绝访问`）→ 有限重试重开端口；致命（磁盘满/证据不可写/lease 丢失/用户停止）→ 置 stop 并 `BLOCKED_*`；
-3. **外部数据先校验再使用**：时间戳、长度、数值做范围校验，越界降级（如改用采集时间并标注 `ts_source=collector`），不许抛异常；
-4. **每轮清状态**：轮次开始重置缓冲与去重窗口，防跨轮污染。
+- 捕获分四层：进程级（`main` 兜底）、循环级（读串口）、单行级（解析/时间戳）、批次级（写盘）；
+- 区分"数据脏"与"代码错"：脏数据跳过继续；`KeyError/TypeError` 这类代码错**不吞**，直接 `BLOCKED_INTERNAL_BUG`；
+- 端口掉线有限重试并退避；同端口连续 3 次熔断该口；同 code 连续 3 次升级 `BLOCKED_*`；
+- 时间戳越界降级为采集时间并标 `ts_source=collector`；
+- 自愈必须写 `[ANOMALY]`，汇总带 `anomalies/recovered/skipped/blocked` 且计数闭合；
+- 禁止 `except: pass`、裸 `except:`、用 try 兜逻辑 bug、自愈不记账。
 
-自愈必须留证据：`[ANOMALY] code=... action=skip|reconnect|degrade detail=...`，汇总带 `anomalies/recovered` 计数；同一 code 连续 3 次失败升级 `BLOCKED_*`；自愈不得掩盖真实故障或把异常刷成 PASS。
+自愈不得掩盖真实故障或把异常刷成 PASS。
 
 ## 标记位回填四步（接上）
 
