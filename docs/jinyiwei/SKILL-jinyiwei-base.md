@@ -240,6 +240,27 @@ runtime    目标节点 runtime
 
 profile 不是一次写完的：**真实日志里总有没覆盖的标记，每轮任务后用当轮 `serial_logs/` 回填一次**，这是补全 profile 最快、最有效的方法。禁止靠猜正则，禁止拖到"下个任务再说"。
 
+### 正式测试前的自检门禁（强制，先自检再压测）
+
+自己写的 profile，**必须先验证 `tool.log` 里的标记对不对，确认没问题才能正式执行测试**；不通过就改、就调，不许直接开正式压测。
+
+1. 用 **1 轮短跑**或真实日志 replay 生成一份 `tool.log`；
+2. 逐条对照当轮 `serial_logs/` 原始行，检查**值**而不是条数；
+3. 全部通过才允许正式测试。
+
+| 检查项 | 不合格示例 |
+|---|---|
+| 值完整 | `wakeup data:{`、`ota download fin` |
+| 语义正确 | 唤醒词写成 `intent`；`algo info` 当成 `asrResult` |
+| 端口正确 | `dl_complete` 出现在 CSK_A（应在 HISI_C） |
+| 不重复 | 同一时刻同一 code 两条（`asrTimeout`） |
+| 不刷屏 | 单 code 单窗口 > 50 条 |
+| 动作/结论分离 | `[ACTION]` 里出现 `verdict=` / `resp=` |
+| 时间基准 | 用采集时间算间隔，未用设备内层时间 |
+| 缺项有交代 | 该有没有，且未在 `capabilities`/`markers_absent` 说明 |
+
+证据：至少 3 组「原始行 → `[MARK]`」对照 + 1 条反例。结论写 `[TASK] profile 自检 PASS|FAIL`；FAIL 立即停止，不得进入正式测试。
+
 ### 时机
 
 - 每轮压测 / 每台设备跑完一轮之后；
