@@ -214,6 +214,29 @@ runtime    目标节点 runtime
 - 每个资产目录维护 `manifest.json`：`[{name, bytes, sha256, note}]`；取用后必须校验 sha256
 - 本机缺失时依次查：`assets\` → OSS → 委派可达节点取件；禁止直接结论「无法获取」
 - 1006（8090）只作证据归档与共享来源，不作为代码或资产的运行时依赖
+
+### 证据上传：四类（强制）
+
+每次任务上传四类，路径 `evidence/noahsark/<node>/<task>/<run>/`：
+
+| 目录 | 内容 | 上传方式 |
+|---|---|---|
+| `01-task/` | 任务描述（Issue 下发或自行描述的目标/背景/验收） | 直接传 |
+| `02-plan/` | 执行方案（知识库或会话产出的方案） | 直接传 |
+| `03-scripts/` | 执行脚本（方案+设备+lstest 的落地产物，最值得沉淀） | 直接传 |
+| `04-artifacts/` | 测试产物 | 抽取后传 |
+
+04 抽取：必留 `tool.log` + 每单元 summary/CSV + `manifest.json`；异常单元保留前后各 50 行原始日志，正常单元只留头尾各 20 行；完整原始日志留本地；单文件 ≤500 MiB；回执必须 `uri + bytes + sha256`。
+
+### 提取：以方案条目为主键（不是只挑失败）
+
+bszT14 提取时**不要只提取失败/阻塞**——正常用例是大头，也是最能复用的。做法：
+
+- 以 `02-plan/` 的每个测试项（plan_item）为主键，逐个产出候选；
+- 用 `01-task/` 定 scope，用 `03-scripts/` 给 method，用 `04-artifacts/` 给判据与反例；
+- 每条候选 = `claim（条件→判据→反例）+ evidence(uri/bytes/sha256) + scope + 价值分 + 去重`，状态 `READY_FOR_MIKA`；
+- 正常用例 → `method`/`knowledge`（重点）；失败 → `bug`（需可复现）；脚本 → `method`；任务描述 → `run`（仅溯源）；
+- 同一 claim 跨轮合并并累计 `hit_count`，不重复建条目。
 ## 开工前置：先判系统，再选路径（强制）
 
 每个任务第一次动作前，先判定运行系统再选路径；判错即 `BLOCKED_WRONG_PLATFORM`，不得靠猜。
