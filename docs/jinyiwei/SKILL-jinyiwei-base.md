@@ -261,6 +261,9 @@ profile 不是一次写完的：**真实日志里总有没覆盖的标记，每�
 
 证据：至少 3 组「原始行 → `[MARK]`」对照 + 1 条反例。结论写 `[TASK] profile 自检 PASS|FAIL`；FAIL 立即停止，不得进入正式测试。
 
+**可复用案例**：`docs/jinyiwei/cases/` 存放「原始日志摘录 + 对应 profile 规则 + 错误修正 + 反例」的项目案例，接入新项目时先查这里有没有同类芯片/场景，直接抄规则再改端口。
+- `NOAH-413-ota-wake-markers.md`：CSK6 + HISI，OTA 与唤醒并行，含 `miniplayer/soundplayer` 播放类标记的别名映射。
+
 ### 时机
 
 - 每轮压测 / 每台设备跑完一轮之后；
