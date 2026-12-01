@@ -1,14 +1,35 @@
 {
   "schema": "ark.agent-rules.v2",
-  "version": "2026-12-01.2",
+  "version": "2026-12-01.3",
   "note": "分层规则集：scope=common 给所有角色；scope=domain 按 domain 分域下发；scope=role 只给指定角色。同步只替换 ARK_RULES 区块，ARK_LOCAL 与其余文本严禁改动。",
   "domains": {
-    "exec": ["锦衣卫"],
-    "knowledge": ["翰林院", "户部侍郎"],
-    "ops": ["工部尚书", "工部侍郎", "户部尚书", "刑部侍郎"],
-    "test": ["兵部侍郎", "兵部尚书"],
-    "doc": ["礼部侍郎", "礼部尚书"],
-    "coord": ["Mika"]
+    "exec": [
+      "锦衣卫"
+    ],
+    "knowledge": [
+      "翰林院",
+      "户部侍郎"
+    ],
+    "ops": [
+      "工部尚书",
+      "工部侍郎",
+      "户部尚书",
+      "刑部侍郎"
+    ],
+    "test": [
+      "兵部侍郎",
+      "兵部尚书"
+    ],
+    "doc": [
+      "礼部侍郎",
+      "礼部尚书"
+    ],
+    "coord": [
+      "Mika"
+    ],
+    "curator": [
+      "翰林院·编修"
+    ]
   },
   "sections": [
     {
@@ -33,71 +54,105 @@
       "id": "six_layers",
       "title": "六层执行结构（执行域）",
       "scope": "domain",
-      "domains": ["exec"],
+      "domains": [
+        "exec"
+      ],
       "body": "1 采集：单进程独占串口，原始日志写 serial_logs/，常驻不重开，只有 logs/STOP 才停。\n2 标记：MarkerExtractor→MarkerHit→emit_markers→flush_markers，禁止 emit(\"MARKER\")/裸行。\n3 动作：播报/命令/上下电/复位/烧录/OTA 下发由 profile 或 scenario 声明；[ACTION] 只记动作+参数+回执码，判定进 [TASK]，设备事实进 [MARK]；并行动作跨轮常驻但每次挂当前 unit_id。\n4 单元：起止锚点开轮、状态机、判定、UNIT_END 汇总；终态 [MARK] 必须先落再发 UNIT_END。\n5 汇总：按 unit_id 聚合轮次/成功率/耗时/版本对照/并行动作关联；跨单元不得拼证据。\n6 控制：单实例 PID 锁、watchdog 只在真死时拉起、STOP 唯一停止信号、隐藏执行。"
     },
     {
       "id": "resilience",
       "title": "内部容灾（执行域）",
       "scope": "domain",
-      "domains": ["exec"],
+      "domains": [
+        "exec"
+      ],
       "body": "长驻脚本必须自己兜住小问题：单行解析失败、设备时间戳异常、串口短暂掉线，都不许让进程退出。\n捕获分四层：进程级(main 兜底) / 循环级(读串口) / 单行级(解析与时间戳) / 批次级(写盘)；\n区分数据脏与代码错：脏数据跳过继续；KeyError/TypeError 这类代码错不吞，直接 BLOCKED_INTERNAL_BUG；\n端口掉线有限重试并退避，同端口连续 3 次熔断该口；同 code 连续 3 次升级 BLOCKED；\n时间戳越界降级为采集时间并标 ts_source=collector；\n自愈必须写 [ANOMALY]，汇总带 anomalies/recovered/skipped/blocked 且计数闭合；\n禁止 except: pass、裸 except、用 try 兜逻辑 bug、自愈不记账。\n细则以 lstest references/resilience.md 为唯一真源，本段只列必须做与禁止做。"
     },
     {
       "id": "marker_backfill",
       "title": "标记回填（执行域）",
       "scope": "domain",
-      "domains": ["exec"],
+      "domains": [
+        "exec"
+      ],
       "body": "每轮结束对照 markers/catalog.json 与当轮 serial_logs/ 补漏纠错：先查码表再决定是否新造 code；\n每条给「原始行 + 正则 + 完整值 + role/port + 反例」；固件确实不输出写 capabilities.markers_absent 并注明原因；\n落账 [MARK] 复查 新增=n 失效=n 未认领=n；不接受只报 MARK=n。"
     },
     {
       "id": "self_check_gate",
       "title": "正式测试前自检门禁（执行域）",
       "scope": "domain",
-      "domains": ["exec"],
+      "domains": [
+        "exec"
+      ],
       "body": "正式压测前先 1 轮短跑核对值（不是条数）：值完整、语义正确、端口正确、不重复、不刷屏、ACTION 不含判定、耗时用设备时间；\n通过写 [TASK] profile 自检 PASS 规则=n 版本=<sha256> 正例=n 反例=n；FAIL 停止，不得进正式压测。"
     },
     {
       "id": "upload_8090",
       "title": "8090 四类上传（执行域）",
       "scope": "domain",
-      "domains": ["exec"],
-      "body": "evidence/noahsark/<node>/<task>/<run>/：01-task(直传) / 02-plan(直传) / 03-scripts(脚本+profile 快照，直传) / 04-artifacts(抽取后传)；\n04 抽取：必留 tool.log+每单元 summary/CSV+manifest；异常单元前后各 50 行；正常单元头尾各 20 行；单文件 ≤500 MiB；回执必须 uri+bytes+sha256。"
+      "domains": [
+        "exec"
+      ],
+      "body": "evidence/noahsark/<node>/<task>/<run>/：01-task / 02-plan / 03-scripts / 04-artifacts（含 serial_logs 原始串口日志）。\n全量上传，不裁剪不压缩；单元=run 目录，唯一不覆盖；\n差分：先 list 该 run 前缀拿已有 key，只传本地有远端无的；同 key 同 sha 跳过；不同 sha 不覆盖（新版进新 run）；\n回执：新增 n / 跳过 k / 失败 f，并把每文件 path+sha+状态写进 manifest.upload.json 落在该 run 目录；服务端可查询确认哪些已传；\n触发：任务收尾自动 + 每日 21:00 兜底，也可经 Mika/智能体手动触发。"
     },
     {
       "id": "extraction",
-      "title": "提取：以方案条目为主键（知识域）",
+      "title": "提炼（知识域/编修）",
       "scope": "domain",
-      "domains": ["knowledge", "coord"],
-      "body": "以 02-plan 的每个 plan_item 为主键，成功与失败都产出候选；正常用例是大头，必须沉淀；\n每条候选 = claim(条件→判据→反例) + evidence(uri/bytes/sha256) + scope + 价值分 + 去重；\n类型：正常→method/knowledge；失败且可复现→bug；脚本→method；任务描述→run；同一 claim 跨轮合并并累计 hit_count。"
+      "domains": [
+        "knowledge",
+        "coord",
+        "curator"
+      ],
+      "body": "执行体：翰林院·编修，在 linux003 本地直读 evidence 目录，不下载不复制。\n清单快照：扫目录+比对台账生成本轮清单 lists/<ts>.json；清单即本轮边界，之后新上传留到下一份，边传边提炼禁止。\n不漏：每 run 输出覆盖率报告（total_lines / matched_by_tag / unmatched），unmatched 逐条判定。\n交叉验证：tool.log 每个判定值必须在原始串口日志找到对应行；对不上记证据不足，不进候选。\n产出：按 run 一条主候选；正常→method，失败/异常→bug（附下次如何避免）；同 run 多 result 按时间分别写；允许不同时间重复并存，不因相似跳过。\n提交：候选写 candidates/<run>_<ts>.json，建 Issue 交 翰林院·bszT14，标题 [待质检] <task>/<run> · <title>。\n台账：ledger.jsonl（node/task/run/result_dir/extracted_at/candidate/evidence_sha），备份到 evidence/noahsark/.ledger/；允许重提，旧候选标 superseded。"
     },
     {
       "id": "review_pipeline",
-      "title": "审核流水线（知识域）",
+      "title": "质检验收（知识域）",
       "scope": "domain",
-      "domains": ["knowledge", "coord"],
-      "body": "S1 形式校验：字段齐全/sha256 可回读/base_commit 存在；\nS2 证据一致：evidence 指向的 run 存在，原始行能在 serial_logs 找到，tool.log 有对应 MARK；\nS3 可复现：replay 或第二次运行，不可复现降级为 observation；\nS4 影响面：profile/config 类必须给 diff 与受影响项目清单，与基线冲突即拒；\nS5 去重：与库内 claim 比对，相同则合并并累计 hit_count；\nS6 评分与分派：配置类需翰林院+户部侍郎双签；\nS7 批准入库 → 同步索引 → 归档。禁止跳过 S2/S3。"
+      "domains": [
+        "knowledge",
+        "coord"
+      ],
+      "body": "翰林院·bszT14 只做质检，不判价值：\nS1 形式：字段齐全、uri 可回读、sha256 一致；\nS2 证据一致：claim 引用的原文行能在对应文件找到；\nS3 去重：与库内条目比对，重复标 duplicate-of-existing:<id>；\nS4 影响面：profile/config 类给 diff 与受影响项目，冲突即拒。\n通过 → 进「知识审核」Issue 交 Mika 批准；不通过 → 退回编修并写明原因。\n验收：8091 entries 增加且 freshness=fresh 才算闭环。"
     },
     {
       "id": "profile_review",
       "title": "profile 单列审核（知识域）",
       "scope": "domain",
-      "domains": ["knowledge", "coord"],
+      "domains": [
+        "knowledge",
+        "coord"
+      ],
       "body": "任务 profile 随证据上传 03-scripts/profile/（快照+sha256+base_profile+diff），但审核走独立队列；\n可复用部分沉淀到 lstest/burner 的 profiles/ 基线（base_sha256 对齐），ark-kb 只放判据与案例，不放可执行配置。"
     },
     {
       "id": "ops_discipline",
       "title": "运维纪律（运维域）",
       "scope": "domain",
-      "domains": ["ops"],
+      "domains": [
+        "ops"
+      ],
       "body": "只读巡检可直接做；写操作（改环境变量、装依赖、删文件、重启服务、改权限）必须先给目标/命令/影响/回滚/验证预览，得到明确同意后执行；\n删改只限白名单（TEMP、过期任务产物、明确日志目录）；\n节点版本以 OSS index 的 source_commit 为锚，不一致即 BLOCKED_STALE_REPO；\n巡检结论必须带证据（命令、端点、退出码、时间），不得用'看起来正常'代替。"
     },
     {
       "id": "test_discipline",
       "title": "测试纪律（测试域）",
       "scope": "domain",
-      "domains": ["test"],
+      "domains": [
+        "test"
+      ],
       "body": "真机验证必须在本节点执行，不跨节点代跑；\n判定只用 PASS/FAIL/BLOCKED/NEEDS_REVIEW，必须能回到原始行；\n无原始产物不得声称已执行；\n涉及烧录/上下电时按任务授权执行，框架不额外设门禁，但必须记录回执码。"
+    },
+    {
+      "id": "cleanup",
+      "title": "证据清理（运维域）",
+      "scope": "domain",
+      "domains": [
+        "ops",
+        "curator"
+      ],
+      "body": "8090 保留 2 周，到期按裁剪策略处理（tool.log+summary 保留，原始串口日志按窗口裁剪）；\n执行节点本地保留 1 月，独立清理，与 8090 分开；\n清理前提：该 run 已提炼且有候选记录；清理后如需补提炼走重提流程。"
     }
   ]
 }
