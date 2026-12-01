@@ -236,6 +236,52 @@ runtime    目标节点 runtime
 - 单个 code 在单窗口出现超过 50 次即视为刷屏，必须改成 `change` 或 `summary`
 - 关键行（reset / version / bootReason / 结果判定）保持 `always`，不得降级
 
+## 标记位回填（每轮任务后强制）
+
+profile 不是一次写完的：**真实日志里总有没覆盖的标记，每轮任务后用当轮 `serial_logs/` 回填一次**，这是补全 profile 最快、最有效的方法。禁止靠猜正则，禁止拖到"下个任务再说"。
+
+### 时机
+
+- 每轮压测 / 每台设备跑完一轮之后；
+- 首次接入新项目、新芯片、新固件之后；
+- 任务收尾写结论之前（与 `finish_gate` 一起）。
+
+### 对照三方
+
+| 对照物 | 用途 |
+|---|---|
+| `markers/catalog.json`（79 个通用 code） | 决定归属哪个通用标记；能复用就复用，不新造 |
+| 当前 `profile.event_rules` | 判断已覆盖情况与覆盖质量 |
+| 当轮 `serial_logs/` 原始日志 | 唯一事实来源，逐行看，不看 `tool.log` 汇总 |
+
+### 四步
+
+1. **机器发现**：`python -m lstest.scripts.marker_discovery --logs result/<时间戳>/serial_logs --catalog markers/catalog.json --profile <profile>`，看 `[可新增]` / `[疑似失效]` / `[未认领]`。
+2. **人工判值不值**：能否反映设备状态或动作结果、是否参与 PASS/FAIL、能否与其他标记构成时序链；三条都不满足的纯噪声不加。
+3. **先查码表再决定新造**：语义对得上就用通用 code，禁止另起名字；一个事件多种写法（`plays:: 153` / `toneid[0]:153` / `tone_id[0]:153`）归到同一 code；确实没有且反复出现，先在 catalog 加 code 再写 profile。
+4. **写规则并自检**：`rule_id / code / event_type / sources(role,port) / regex / presentation_capture / stage / log_policy` 一个不少。
+
+### 硬性自检项（都真实踩过）
+
+| 检查 | 反例 |
+|---|---|
+| 值必须完整 | `wakeup data:{`、`ota download fin` 都是截断错误 |
+| 端口必须对 | `dl_complete` 属 HISI_C，不能出现在 CSK_A |
+| 同一行不得被两条规则命中 | `asrTimeout` 每轮重复两次 |
+| 唤醒词不能当意图 | `intent: HELLO HAIER` 应归 `wakeup.keyword` |
+| 找不到不等于不存在 | `miniplayer status: PLAYING/COMPLETE` 就是 playStart/playStop |
+| 时间基准 | 采集时间晚于设备内层时间数秒，间隔与耗时用设备时间算 |
+
+### 交付
+
+每条新规则给出：真实原始行、正则、**完整值**、命中 role/port、一条"不应命中"的反例。用 replay 在真实日志上验证，**不接受只报 `MARK=n`**。复查结论写 `tool.log`：
+
+```text
+[MARK] 复查 新增=<n> 失效=<n> 未认领=<n>
+```
+
+完整流程见 lstest `references/marker-backfill.md`。
+
 ## 长任务引擎（强制）
 
 任何**超过单次工具调用时长**的任务（多轮压测、长时间监控、OTA 持续观察），必须用 lstest 公共引擎，
