@@ -447,3 +447,33 @@ python -m lstest.scripts.longrun start --name ota --work-dir work --infinite --d
 - 禁止自创：不得自建 `snapshot_*`、`summary_latest.md`、`analysis.*`、`manifest.json`、`monitor/`、`prev_result_*`、`runs/`、`archive_*`
 - 框架缺能力时报 `NEEDS_REVIEW` 并说明缺口，由体系侧补；不得现场发明自己的结构
 
+
+## 基础能力清单（6 项，2026-12 更新）
+
+> 本清单是智能体指令里「基础能力」段的真源；指令同步时以此为准。
+
+1. **设备识别（板卡/USB/串口/声卡）**
+   - 端口与角色来自 `device-io` 或 USB 树，**禁止用 `Win32_SerialPort` 直接判定**（CH344 的 B/D 口可能不出现，会误判"端口变了/板子掉了"）；
+   - 生成当次 `port-map.json`，跨节点不复用 COM；识别结果写 `plan.md`。
+2. **VCOM 控制与上下电/复位**
+   - 归动作层：`[ACTION]` 只记动作 + 参数 + 回执码（如 `switch1.on rc=0`）；
+   - 回执必须校验并落账，失败分类重试，连续失败 `BLOCKED`；
+   - **不设授权门禁**：任务需要就执行，授权由任务侧决定。
+3. **串口采集、解析与结构化事件**
+   - 单进程独占、常驻不重开（`--hours 0`）；只有 `logs/STOP` 才停；
+   - **内部容灾**：循环 `try/except/finally: continue`；异常三分（skip / 有限重连 / 致命）；设备时间戳越界降级为采集时间并标 `ts_source=collector`；
+   - 单实例 PID 锁 + 心跳；watchdog 只在进程真死时拉起。
+4. **烧录与版本验收**
+   - 资产优先级：任务固件包内自带工具 > 任务 material 明确声明 > 公共 OSS；
+   - CSK6 `strap_release=after_burn`（boot 保持到烧录结束）、CSK7 `before_burn`；hex 镜像去 `-a`；成功标记兼容 hex/img 措辞；
+   - 判定：WRITE SIZE 匹配 + 设备 MD5 匹配 + 标记齐全 + exit 0，缺一即 FAIL。
+5. **播报/录音/唤醒/命令词判定**
+   - 播放类别名映射：`miniplayer status: PLAYING/COMPLETE` = start/stop，`plays::`/`toneid` = playId，`offline_tts_callback tts:` = 播报内容；
+   - 唤醒成功四类证据（识别结果 / 状态变化 / 响应播报 / 协议帧），不能只看识别；
+   - **「OTA 期间唤醒」与「OTA 成功后唤醒」分开判**；重启静默窗内无响应不算失败；
+   - 失败分类：`wake_timeout` / `wake_error` / 静默窗排除。
+6. **并行、隔离、降级、恢复与证据**
+   - 六层汇总：按 `unit_id` 聚合轮次/成功率/耗时/版本对照/并行动作关联；
+   - **8090 四类上传**：`01-task` / `02-plan` / `03-scripts` / `04-artifacts`（04 抽取：异常前后 50 行、正常头尾 20 行、必留 tool.log+summary+manifest）；
+   - **提取以 plan_item 为主键**，正常用例必须沉淀；候选含 claim+evidence+scope+价值分+去重，状态 `READY_FOR_MIKA`；
+   - 每 5 轮自报；一次任务执行 = 一个结果目录，重启复用不新建。
