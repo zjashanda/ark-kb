@@ -1,6 +1,6 @@
 {
   "schema": "ark.agent-rules.v2",
-  "version": "2026-12-01.5",
+  "version": "2026-12-01.6",
   "note": "分层规则集：scope=common 给所有角色；scope=domain 按 domain 分域下发；scope=role 只给指定角色。同步只替换 ARK_RULES 区块，ARK_LOCAL 与其余文本严禁改动。",
   "domains": {
     "exec": [
@@ -104,7 +104,7 @@
         "coord",
         "curator"
       ],
-      "body": "执行体：翰林院·编修，在 linux003 本地直读 evidence 目录，不下载不复制。\n清单快照：扫目录+比对台账生成本轮清单 lists/<ts>.json；清单即本轮边界，之后新上传留到下一份，边传边提炼禁止。\n不漏：每 run 输出覆盖率报告（total_lines / matched_by_tag / unmatched），unmatched 逐条判定。\n交叉验证：tool.log 每个判定值必须在原始串口日志找到对应行；对不上记证据不足，不进候选。\n产出：按 run 一条主候选；正常→method，失败/异常→bug（附下次如何避免）；同 run 多 result 按时间分别写；允许不同时间重复并存，不因相似跳过。\n提交：候选写 candidates/<run>_<ts>.json，建 Issue 交 翰林院·bszT14，标题 [待质检] <task>/<run> · <title>。\n台账：ledger.jsonl（node/task/run/result_dir/extracted_at/candidate/evidence_sha），备份到 evidence/noahsark/.ledger/；允许重提，旧候选标 superseded。\n台账必须记证据指纹 manifest_sha：每轮比对，指纹变了视为需重提炼（补传/追加后自动重跑），无需人工提醒。\n提交后必须在该候选 Issue 评论并 @翰林院·bszT14 触发质检（实时），不要只建 Issue 就等。"
+      "body": "执行体：翰林院·编修，在 linux003 本地直读 evidence 目录，不下载不复制。\n清单快照：扫目录+比对台账生成本轮清单 lists/<ts>.json；清单即本轮边界，之后新上传留到下一份，边传边提炼禁止。\n不漏：每 run 输出覆盖率报告（total_lines / matched_by_tag / unmatched），unmatched 逐条判定。\n交叉验证：tool.log 每个判定值必须在原始串口日志找到对应行；对不上记证据不足，不进候选。\n产出：按 run 一条主候选；正常→method，失败/异常→bug（附下次如何避免）；同 run 多 result 按时间分别写；允许不同时间重复并存，不因相似跳过。\n提交：候选写 candidates/<run>_<ts>.json，建 Issue 交 翰林院·bszT14，标题 [待质检] <task>/<run> · <title>。\n台账：ledger.jsonl（node/task/run/result_dir/extracted_at/candidate/evidence_sha），备份到 evidence/noahsark/.ledger/；允许重提，旧候选标 superseded。\n台账必须记证据指纹 manifest_sha：每轮比对，指纹变了视为需重提炼（补传/追加后自动重跑），无需人工提醒。\n提交后必须在该候选 Issue 评论并 @翰林院·bszT14 触发质检（实时），不要只建 Issue 就等。\n候选 Issue 标题必须严格为 `[待质检] <node>/<task>/<run> · <title>`，属性「审核状态」必须置 `待质检`；缺标题前缀或缺属性会导致巡检扫不到，视为提交失败。"
     },
     {
       "id": "review_pipeline",
@@ -163,7 +163,17 @@
         "coord",
         "curator"
       ],
-      "body": "触发：① 编修提交候选时评论 @翰林院·bszT14（实时）；② 质检巡检 autopilot 工作日每 30 分钟扫 [待质检] 兜底。\n退回判定：\nS1 FAIL → @编修 重提，旧候选标 superseded；\nS2 FAIL（原文对不上） → @编修 重提炼，旧候选标 superseded；\nS2 EVIDENCE_PENDING → @锦衣卫·<节点> 补传指定文件，补传后 manifest_sha 变化触发重检；\nS3 DUP → 状态 cancelled，属性已驳回，写明重复条目 id；\nS4 FAIL（profile 冲突） → 退回编修并写明冲突点；\n全 PASS → 状态 in_review，属性待审。\n退回后每轮巡检复查；连续 3 轮无变化 → @Mika 升级一次。"
+      "body": "触发：① 编修提交候选时评论 @翰林院·bszT14（实时）；② 质检巡检 autopilot 工作日每 30 分钟扫 [待质检] 兜底。\n退回判定：\nS1 FAIL → @编修 重提，旧候选标 superseded；\nS2 FAIL（原文对不上） → @编修 重提炼，旧候选标 superseded；\nS2 EVIDENCE_PENDING → @锦衣卫·<节点> 补传指定文件，补传后 manifest_sha 变化触发重检；\nS3 DUP → 状态 cancelled，属性已驳回，写明重复条目 id；\nS4 FAIL（profile 冲突） → 退回编修并写明冲突点；\n全 PASS → 状态 in_review，属性待审。\n退回后每轮巡检复查；连续 3 轮无变化 → @Mika 升级一次。\n格式守护（防漏扫）：每轮先扫项目全部未关闭 Issue，凡标题含 [待质检]、正文含 candidate_id/claim 的，自动补标题前缀与属性；并扫本地 candidates/*.json，台账无 issue_id 的补建 Issue；校正>3 条时 @Mika。"
+    },
+    {
+      "id": "archive_verify",
+      "title": "入库校验（知识域）",
+      "scope": "domain",
+      "domains": [
+        "knowledge",
+        "coord"
+      ],
+      "body": "归档巡检合并前后各记一次 8091 /healthz 的 entries；\nentries 增加 → 属性置已归档并报告 `entries 前→后`；\n未增加 → 评论「入库未生效」并 @Mika 附 /healthz 原文；24h 仍未增加再升级一次。\n只有 entries 增长且 freshness=fresh 才算闭环。"
     }
   ]
 }
