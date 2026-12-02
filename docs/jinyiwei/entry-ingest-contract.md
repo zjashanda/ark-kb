@@ -135,3 +135,37 @@ curl -s "http://127.0.0.1:8091/v1/search?q=<标题关键词>"
 - 不 `force push`，只 `--ff-only`。
 - 不因为“条目数变多了”就判定成功，必须过验证三件套。
 - 未获人工批准（用户 / Mika）的候选，一律不得入库。
+
+## 8. P0 三件套与自动闭环（2026-12-02）
+
+### 工具（`tools/`）
+
+| 工具 | 作用 | 退出码 |
+|---|---|---|
+| `verify_ingest_e2e.py` | 断言：已批准候选的条目可取（/v1/entries）、可搜（/v1/search）、healthz fresh、commit 与镜像一致 | 0 全过 / 1 有失败 / 2 服务不可达 |
+| `kb_health_dashboard.py` | 单页看板：候选/待审/已批未入库/entries/commit/freshness/timer | 0 正常 / 1 有异常 |
+| `dedupe_candidates.py` | 候选去重：按 id 归并，state 取最强，decisions 合并，写前备份 | 0（`--apply` 才写） |
+| `reconcile_candidates.py` | 状态对账：条目确实存在 → 候选推进 ACTIVE | 0 / 1 |
+| `ingest_approved_batch.py` | 批量入库所有「已批准但条目不存在」的候选 | 0 / 1 |
+| `repair_mirror.py` | 修复镜像分叉：把镜像独有条目搬回 main，再 reset 镜像 | 0 / 1 |
+
+### 自动作业（systemd user timer，宿主 bszT14）
+
+| timer | 频率 | 动作 |
+|---|---|---|
+| `noahsark-kb-ingest.timer` | 每 15 分钟 | repair_mirror → 批量入库 → sync → reconcile → dedupe |
+| `noahsark-kb-health.timer` | 每小时 | 对账 → 看板 → E2E → 去重检查；异常或每日首报写回 NOAH-461 |
+| `noahsark-knowledge-sync.timer` | 每 15 分钟 | 镜像 fast-forward + 重建索引 |
+
+### 闭环定义
+
+```text
+人批准 → (≤15min) 自动入库 → sync → 索引可见 → 对账置 ACTIVE
+                ↘ 失败/异常 → 健康巡检 @Mika + 平台评论
+```
+
+### 两个必须监控的不变量
+
+1. **镜像只读**：任何 agent 不得在 `noahsark-knowledge-service/work/ark-kb` 里 commit；
+   一旦分叉，sync 的 `--ff-only` 会 503，`repair_mirror.py` 负责无损回收。
+2. **状态与事实一致**：候选状态必须由「条目是否真的可取」决定，而不是由“跑过脚本”决定。

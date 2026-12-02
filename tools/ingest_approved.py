@@ -107,6 +107,28 @@ def build_entry(cand: dict) -> dict:
     }
 
 
+def mark_active(candidates_path: Path, cid: str, entry_id: str) -> None:
+    """入库成功后把候选推进到 ACTIVE，避免看板/巡检把已入库当成待处理。"""
+    if not candidates_path.exists():
+        return
+    rows = [json.loads(l) for l in candidates_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    now = datetime.now(timezone.utc).isoformat()
+    changed = False
+    for row in rows:
+        if row.get("candidate_id") == cid:
+            row["state"] = "ACTIVE"
+            row["entry_id"] = entry_id
+            row["updated_at"] = now
+            changed = True
+    if not changed:
+        return
+    tmp = candidates_path.with_suffix(candidates_path.suffix + ".tmp")
+    with tmp.open("w", encoding="utf-8", newline="\n") as fh:
+        for row in rows:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+    tmp.replace(candidates_path)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--kb-root", required=True, type=Path)
@@ -176,6 +198,7 @@ def main() -> int:
         ref = "main" if args.merge else branch
         git(args.kb_root, "push", "--quiet", "origin", ref)
         print("pushed", ref)
+        mark_active(args.candidates, cand["candidate_id"], entry["id"])
     return 0
 
 
