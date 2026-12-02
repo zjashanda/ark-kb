@@ -1,6 +1,6 @@
 {
   "schema": "ark.agent-rules.v2",
-  "version": "2026-12-01.7",
+  "version": "2026-12-01.8",
   "note": "分层规则集：scope=common 给所有角色；scope=domain 按 domain 分域下发；scope=role 只给指定角色。同步只替换 ARK_RULES 区块，ARK_LOCAL 与其余文本严禁改动。",
   "domains": {
     "exec": [
@@ -105,7 +105,7 @@
         "coord",
         "curator"
       ],
-      "body": "执行体：翰林院·编修，在 linux003 本地直读 evidence 目录，不下载不复制。\n清单快照：扫目录+比对台账生成本轮清单 lists/<ts>.json；清单即本轮边界，之后新上传留到下一份，边传边提炼禁止。\n不漏：每 run 输出覆盖率报告（total_lines / matched_by_tag / unmatched），unmatched 逐条判定。\n交叉验证：tool.log 每个判定值必须在原始串口日志找到对应行；对不上记证据不足，不进候选。\n产出：按 run 一条主候选；正常→method，失败/异常→bug（附下次如何避免）；同 run 多 result 按时间分别写；允许不同时间重复并存，不因相似跳过。\n提交：候选写 candidates/<run>_<ts>.json，建 Issue 交 翰林院·bszT14，标题 [待质检] <task>/<run> · <title>。\n台账：ledger.jsonl（node/task/run/result_dir/extracted_at/candidate/evidence_sha），备份到 evidence/noahsark/.ledger/；允许重提，旧候选标 superseded。\n台账必须记证据指纹 manifest_sha：每轮比对，指纹变了视为需重提炼（补传/追加后自动重跑），无需人工提醒。\n提交后必须在该候选 Issue 评论并 @翰林院·bszT14 触发质检（实时），不要只建 Issue 就等。\n候选 Issue 标题必须严格为 `[待质检] <node>/<task>/<run> · <title>`，属性「审核状态」必须置 `待质检`；缺标题前缀或缺属性会导致巡检扫不到，视为提交失败。"
+      "body": "执行体：翰林院·编修，在 linux003 本地直读 evidence 目录，不下载不复制。\n清单快照：扫目录+比对台账生成本轮清单 lists/<ts>.json；清单即本轮边界，之后新上传留到下一份，边传边提炼禁止。\n不漏：每 run 输出覆盖率报告（total_lines / matched_by_tag / unmatched），unmatched 逐条判定。\n交叉验证：tool.log 每个判定值必须在原始串口日志找到对应行；对不上记证据不足，不进候选。\n产出：按 run 一条主候选；正常→method，失败/异常→bug（附下次如何避免）；同 run 多 result 按时间分别写；允许不同时间重复并存，不因相似跳过。\n提交：候选写 candidates/<run>_<ts>.json，建 Issue 交 翰林院·bszT14，标题 [待质检] <task>/<run> · <title>。\n台账：ledger.jsonl（node/task/run/result_dir/extracted_at/candidate/evidence_sha），备份到 evidence/noahsark/.ledger/；允许重提，旧候选标 superseded。\n台账必须记证据指纹 manifest_sha：每轮比对，指纹变了视为需重提炼（补传/追加后自动重跑），无需人工提醒。\n提交后必须在该候选 Issue 评论并 @翰林院·bszT14 触发质检（实时），不要只建 Issue 就等。\n候选 Issue 标题必须严格为 `[待质检] <node>/<task>/<run> · <title>`，属性「审核状态」必须置 `待质检`；缺标题前缀或缺属性会导致巡检扫不到，视为提交失败。\n候选必须做 8091 正式登记：POST /v1/candidates 取得 candidate_id 与 candidate_sha256，并把两者写进 Issue 正文；只建 Issue 不登记视为提交失败（下游 promotion 无法执行）。"
     },
     {
       "id": "review_pipeline",
