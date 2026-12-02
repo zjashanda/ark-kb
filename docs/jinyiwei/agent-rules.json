@@ -1,6 +1,6 @@
 {
   "schema": "ark.agent-rules.v2",
-  "version": "2026-12-01.6",
+  "version": "2026-12-01.7",
   "note": "分层规则集：scope=common 给所有角色；scope=domain 按 domain 分域下发；scope=role 只给指定角色。同步只替换 ARK_RULES 区块，ARK_LOCAL 与其余文本严禁改动。",
   "domains": {
     "exec": [
@@ -64,7 +64,8 @@
       "title": "内部容灾（执行域）",
       "scope": "domain",
       "domains": [
-        "exec"
+        "exec",
+        "curator"
       ],
       "body": "长驻脚本必须自己兜住小问题：单行解析失败、设备时间戳异常、串口短暂掉线，都不许让进程退出。\n捕获分四层：进程级(main 兜底) / 循环级(读串口) / 单行级(解析与时间戳) / 批次级(写盘)；\n区分数据脏与代码错：脏数据跳过继续；KeyError/TypeError 这类代码错不吞，直接 BLOCKED_INTERNAL_BUG；\n端口掉线有限重试并退避，同端口连续 3 次熔断该口；同 code 连续 3 次升级 BLOCKED；\n时间戳越界降级为采集时间并标 ts_source=collector；\n自愈必须写 [ANOMALY]，汇总带 anomalies/recovered/skipped/blocked 且计数闭合；\n禁止 except: pass、裸 except、用 try 兜逻辑 bug、自愈不记账。\n细则以 lstest references/resilience.md 为唯一真源，本段只列必须做与禁止做。"
     },
