@@ -1,7 +1,7 @@
 {
   "schema": "index.v1",
   "index": "by-device",
-  "generated_at": "2026-11-27T05:45:18Z",
+  "generated_at": "2026-12-02T05:54:42Z",
   "keys": {
     "agentlinux": [
       "kb-knowledge-60d65219fd43",
@@ -54,6 +54,10 @@
     ],
     "csk6hisiliconws63四板台架每台ch344四串口vcom控制口": [
       "kb-knowledge-296370575259"
+    ],
+    "hisense001": [
+      "kb-knowledge-4e07169eef4f",
+      "kb-run-00ce4b1090b6"
     ],
     "mideapolarisfa2venusws63cskwb01": [
       "kb-knowledge-32faf5587ad3",

@@ -1,7 +1,7 @@
 {
   "schema": "index.v1",
   "index": "by-capability",
-  "generated_at": "2026-11-27T05:45:18Z",
+  "generated_at": "2026-12-02T05:54:42Z",
   "keys": {
     "070200duya上下电压测": [
       "kb-knowledge-88c26f79e24e"
@@ -134,6 +134,7 @@
     "capabilityasr": [
       "kb-knowledge-32faf5587ad3",
       "kb-knowledge-4034f5eb0971",
+      "kb-knowledge-4e07169eef4f",
       "kb-method-10c162c0755b",
       "kb-method-2852c7325db9",
       "kb-method-2ce234d14b3c",
@@ -144,6 +145,7 @@
       "kb-method-a8d4b386c8b3",
       "kb-method-b8df276b901e",
       "kb-method-cad0322932ad",
+      "kb-run-00ce4b1090b6",
       "kb-run-8e3127c7cb77",
       "kb-run-a620317a2fd2"
     ],
@@ -239,14 +241,17 @@
       "kb-method-7a55ce606183"
     ],
     "capabilityrecording": [
+      "kb-knowledge-4e07169eef4f",
       "kb-knowledge-9142c79255dc",
       "kb-method-331aa77b4b97",
+      "kb-run-00ce4b1090b6",
       "kb-run-1228458a8e3b"
     ],
     "capabilityreset": [
       "kb-knowledge-32faf5587ad3",
       "kb-knowledge-4034f5eb0971",
       "kb-knowledge-4871f3474f8c",
+      "kb-knowledge-4e07169eef4f",
       "kb-method-10c162c0755b",
       "kb-method-2852c7325db9",
       "kb-method-2ce234d14b3c",
@@ -257,6 +262,7 @@
       "kb-method-a8d4b386c8b3",
       "kb-method-b8df276b901e",
       "kb-method-cad0322932ad",
+      "kb-run-00ce4b1090b6",
       "kb-run-8e3127c7cb77",
       "kb-run-a620317a2fd2"
     ],
@@ -267,6 +273,7 @@
       "kb-knowledge-32faf5587ad3",
       "kb-knowledge-4034f5eb0971",
       "kb-knowledge-47195fbf0fec",
+      "kb-knowledge-4e07169eef4f",
       "kb-knowledge-6d9e826a7340",
       "kb-knowledge-9142c79255dc",
       "kb-method-04febec438d3",
@@ -284,6 +291,7 @@
       "kb-method-a8d4b386c8b3",
       "kb-method-b8df276b901e",
       "kb-method-cad0322932ad",
+      "kb-run-00ce4b1090b6",
       "kb-run-1228458a8e3b",
       "kb-run-1d34ab37f6b5",
       "kb-run-5240ef73f295",
@@ -297,6 +305,7 @@
       "kb-knowledge-32faf5587ad3",
       "kb-knowledge-4034f5eb0971",
       "kb-knowledge-47195fbf0fec",
+      "kb-knowledge-4e07169eef4f",
       "kb-knowledge-6a7f2e762b40",
       "kb-knowledge-9142c79255dc",
       "kb-method-04febec438d3",
@@ -314,6 +323,7 @@
       "kb-method-a8d4b386c8b3",
       "kb-method-b8df276b901e",
       "kb-method-cad0322932ad",
+      "kb-run-00ce4b1090b6",
       "kb-run-1228458a8e3b",
       "kb-run-317fba704222",
       "kb-run-5240ef73f295",
@@ -340,6 +350,7 @@
       "kb-knowledge-32faf5587ad3",
       "kb-knowledge-4034f5eb0971",
       "kb-knowledge-47195fbf0fec",
+      "kb-knowledge-4e07169eef4f",
       "kb-knowledge-6d9e826a7340",
       "kb-method-04febec438d3",
       "kb-method-10c162c0755b",
@@ -354,6 +365,7 @@
       "kb-method-a8d4b386c8b3",
       "kb-method-b8df276b901e",
       "kb-method-cad0322932ad",
+      "kb-run-00ce4b1090b6",
       "kb-run-1d34ab37f6b5",
       "kb-run-5240ef73f295",
       "kb-run-8e3127c7cb77",
@@ -808,6 +820,10 @@
     ],
     "mideasmoketestbak": [
       "kb-knowledge-b62f825710d5"
+    ],
+    "mikaapproved": [
+      "kb-knowledge-4e07169eef4f",
+      "kb-run-00ce4b1090b6"
     ],
     "moduleonly": [
       "kb-knowledge-84602a2f32dc",
