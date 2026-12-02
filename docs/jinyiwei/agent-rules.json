@@ -1,6 +1,6 @@
 {
   "schema": "ark.agent-rules.v2",
-  "version": "2026-12-01.8",
+  "version": "2026-12-01.9",
   "note": "分层规则集：scope=common 给所有角色；scope=domain 按 domain 分域下发；scope=role 只给指定角色。同步只替换 ARK_RULES 区块，ARK_LOCAL 与其余文本严禁改动。",
   "domains": {
     "exec": [
@@ -94,7 +94,7 @@
       "domains": [
         "exec"
       ],
-      "body": "evidence/noahsark/<node>/<task>/<run>/：01-task / 02-plan / 03-scripts / 04-artifacts（含 serial_logs 原始串口日志）。\n全量上传，不裁剪不压缩；单元=run 目录，唯一不覆盖；\n差分：先 list 该 run 前缀拿已有 key，只传本地有远端无的；同 key 同 sha 跳过；不同 sha 不覆盖（新版进新 run）；\n回执：新增 n / 跳过 k / 失败 f，并把每文件 path+sha+状态写进 manifest.upload.json 落在该 run 目录；服务端可查询确认哪些已传；\n触发：任务收尾自动 + 每日 21:00 兜底，也可经 Mika/智能体手动触发。\n证据区只读：任何角色的提炼/分析产物（candidates-preview、manifest 副本、临时 CSV）一律写本地，禁止写回 8090 证据目录；证据目录只允许追加原始证据，禁止修改与删除（清理除外）。"
+      "body": "evidence/noahsark/<node>/<task>/<run>/：01-task / 02-plan / 03-scripts / 04-artifacts（含 serial_logs 原始串口日志）。\n目录结构是硬契约：key 必须为 <node>/<task>/<run>/<01-task|02-plan|03-scripts|04-artifacts>/<file>，四段缺一即为不合规；禁止把文件平铺到 <node>/<task>/ 或 <node>/<task>/<run>/ 根下；禁止自造第 5 类目录（patch/probe 等须放 04-artifacts 下）。\n全量上传，不裁剪不压缩；单元=run 目录，唯一不覆盖；\n差分：先 list 该 run 前缀拿已有 key，只传本地有远端无的；同 key 同 sha 跳过；不同 sha 不覆盖（新版进新 run）；\n回执：新增 n / 跳过 k / 失败 f，并把每文件 path+sha+状态写进 manifest.upload.json 落在该 run 目录；服务端可查询确认哪些已传；\n触发：任务收尾自动 + 每日 21:00 兜底，也可经 Mika/智能体手动触发。\n证据区只读：任何角色的提炼/分析产物（candidates-preview、manifest 副本、临时 CSV）一律写本地，禁止写回 8090 证据目录；证据目录只允许追加原始证据，禁止修改与删除（清理除外）。"
     },
     {
       "id": "extraction",
@@ -105,7 +105,7 @@
         "coord",
         "curator"
       ],
-      "body": "执行体：翰林院·编修，在 linux003 本地直读 evidence 目录，不下载不复制。\n清单快照：扫目录+比对台账生成本轮清单 lists/<ts>.json；清单即本轮边界，之后新上传留到下一份，边传边提炼禁止。\n不漏：每 run 输出覆盖率报告（total_lines / matched_by_tag / unmatched），unmatched 逐条判定。\n交叉验证：tool.log 每个判定值必须在原始串口日志找到对应行；对不上记证据不足，不进候选。\n产出：按 run 一条主候选；正常→method，失败/异常→bug（附下次如何避免）；同 run 多 result 按时间分别写；允许不同时间重复并存，不因相似跳过。\n提交：候选写 candidates/<run>_<ts>.json，建 Issue 交 翰林院·bszT14，标题 [待质检] <task>/<run> · <title>。\n台账：ledger.jsonl（node/task/run/result_dir/extracted_at/candidate/evidence_sha），备份到 evidence/noahsark/.ledger/；允许重提，旧候选标 superseded。\n台账必须记证据指纹 manifest_sha：每轮比对，指纹变了视为需重提炼（补传/追加后自动重跑），无需人工提醒。\n提交后必须在该候选 Issue 评论并 @翰林院·bszT14 触发质检（实时），不要只建 Issue 就等。\n候选 Issue 标题必须严格为 `[待质检] <node>/<task>/<run> · <title>`，属性「审核状态」必须置 `待质检`；缺标题前缀或缺属性会导致巡检扫不到，视为提交失败。\n候选必须做 8091 正式登记：POST /v1/candidates 取得 candidate_id 与 candidate_sha256，并把两者写进 Issue 正文；只建 Issue 不登记视为提交失败（下游 promotion 无法执行）。"
+      "body": "执行体：翰林院·编修，在 linux003 本地直读 evidence 目录，不下载不复制。\n清单快照：扫目录+比对台账生成本轮清单 lists/<ts>.json；清单即本轮边界，之后新上传留到下一份，边传边提炼禁止。\n不漏：每 run 输出覆盖率报告（total_lines / matched_by_tag / unmatched），unmatched 逐条判定。\n交叉验证：tool.log 每个判定值必须在原始串口日志找到对应行；对不上记证据不足，不进候选。\n产出：按 run 一条主候选；正常→method，失败/异常→bug（附下次如何避免）；同 run 多 result 按时间分别写；允许不同时间重复并存，不因相似跳过。\n提交：候选写 candidates/<run>_<ts>.json，建 Issue 交 翰林院·bszT14，标题 [待质检] <task>/<run> · <title>。\n台账：ledger.jsonl（node/task/run/result_dir/extracted_at/candidate/evidence_sha），备份到 evidence/noahsark/.ledger/；允许重提，旧候选标 superseded。\n台账必须记证据指纹 manifest_sha：每轮比对，指纹变了视为需重提炼（补传/追加后自动重跑），无需人工提醒。\n提交后必须在该候选 Issue 评论并 @翰林院·bszT14 触发质检（实时），不要只建 Issue 就等。\n候选 Issue 标题必须严格为 `[待质检] <node>/<task>/<run> · <title>`，属性「审核状态」必须置 `待质检`；缺标题前缀或缺属性会导致巡检扫不到，视为提交失败。\n候选必须做 8091 正式登记：POST /v1/candidates 取得 candidate_id 与 candidate_sha256，并把两者写进 Issue 正文；只建 Issue 不登记视为提交失败（下游 promotion 无法执行）。\n裸目录告警：每轮扫 8090 时，凡不符合 <node>/<task>/<run>/四类/ 的目录（含平铺文件、缺 run 层、自造分类）必须列出来，回执里报「裸目录 n 个 + 前 3 个路径」；连续 2 轮出现同一裸目录 → @Mika。"
     },
     {
       "id": "review_pipeline",
@@ -175,6 +175,12 @@
         "coord"
       ],
       "body": "归档巡检合并前后各记一次 8091 /healthz 的 entries；\nentries 增加 → 属性置已归档并报告 `entries 前→后`；\n未增加 → 评论「入库未生效」并 @Mika 附 /healthz 原文；24h 仍未增加再升级一次。\n只有 entries 增长且 freshness=fresh 才算闭环。"
+    },
+    {
+      "id": "storage_layout",
+      "title": "8090 存储布局契约（运维域/全角色）",
+      "scope": "common",
+      "body": "8090 evidence 只接受 <node>/<task>/<run>/<01-task|02-plan|03-scripts|04-artifacts>/<file> 四段结构。\n服务端负责校验：非标准路径应记录并标记（观察期）或拒绝（严格期）；\n上传方负责按结构写入；提炼方负责把不合规目录列出来；三方共同保证布局一致。\n例外（需显式白名单）：lstest-patch（profile 补丁）、canary 任务的历史目录。"
     }
   ]
 }
