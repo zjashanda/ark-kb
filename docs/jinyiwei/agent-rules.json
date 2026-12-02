@@ -1,6 +1,6 @@
 {
   "schema": "ark.agent-rules.v2",
-  "version": "2026-12-01.3",
+  "version": "2026-12-01.4",
   "note": "分层规则集：scope=common 给所有角色；scope=domain 按 domain 分域下发；scope=role 只给指定角色。同步只替换 ARK_RULES 区块，ARK_LOCAL 与其余文本严禁改动。",
   "domains": {
     "exec": [
@@ -93,7 +93,7 @@
       "domains": [
         "exec"
       ],
-      "body": "evidence/noahsark/<node>/<task>/<run>/：01-task / 02-plan / 03-scripts / 04-artifacts（含 serial_logs 原始串口日志）。\n全量上传，不裁剪不压缩；单元=run 目录，唯一不覆盖；\n差分：先 list 该 run 前缀拿已有 key，只传本地有远端无的；同 key 同 sha 跳过；不同 sha 不覆盖（新版进新 run）；\n回执：新增 n / 跳过 k / 失败 f，并把每文件 path+sha+状态写进 manifest.upload.json 落在该 run 目录；服务端可查询确认哪些已传；\n触发：任务收尾自动 + 每日 21:00 兜底，也可经 Mika/智能体手动触发。"
+      "body": "evidence/noahsark/<node>/<task>/<run>/：01-task / 02-plan / 03-scripts / 04-artifacts（含 serial_logs 原始串口日志）。\n全量上传，不裁剪不压缩；单元=run 目录，唯一不覆盖；\n差分：先 list 该 run 前缀拿已有 key，只传本地有远端无的；同 key 同 sha 跳过；不同 sha 不覆盖（新版进新 run）；\n回执：新增 n / 跳过 k / 失败 f，并把每文件 path+sha+状态写进 manifest.upload.json 落在该 run 目录；服务端可查询确认哪些已传；\n触发：任务收尾自动 + 每日 21:00 兜底，也可经 Mika/智能体手动触发。\n证据区只读：任何角色的提炼/分析产物（candidates-preview、manifest 副本、临时 CSV）一律写本地，禁止写回 8090 证据目录；证据目录只允许追加原始证据，禁止修改与删除（清理除外）。"
     },
     {
       "id": "extraction",
@@ -104,7 +104,7 @@
         "coord",
         "curator"
       ],
-      "body": "执行体：翰林院·编修，在 linux003 本地直读 evidence 目录，不下载不复制。\n清单快照：扫目录+比对台账生成本轮清单 lists/<ts>.json；清单即本轮边界，之后新上传留到下一份，边传边提炼禁止。\n不漏：每 run 输出覆盖率报告（total_lines / matched_by_tag / unmatched），unmatched 逐条判定。\n交叉验证：tool.log 每个判定值必须在原始串口日志找到对应行；对不上记证据不足，不进候选。\n产出：按 run 一条主候选；正常→method，失败/异常→bug（附下次如何避免）；同 run 多 result 按时间分别写；允许不同时间重复并存，不因相似跳过。\n提交：候选写 candidates/<run>_<ts>.json，建 Issue 交 翰林院·bszT14，标题 [待质检] <task>/<run> · <title>。\n台账：ledger.jsonl（node/task/run/result_dir/extracted_at/candidate/evidence_sha），备份到 evidence/noahsark/.ledger/；允许重提，旧候选标 superseded。"
+      "body": "执行体：翰林院·编修，在 linux003 本地直读 evidence 目录，不下载不复制。\n清单快照：扫目录+比对台账生成本轮清单 lists/<ts>.json；清单即本轮边界，之后新上传留到下一份，边传边提炼禁止。\n不漏：每 run 输出覆盖率报告（total_lines / matched_by_tag / unmatched），unmatched 逐条判定。\n交叉验证：tool.log 每个判定值必须在原始串口日志找到对应行；对不上记证据不足，不进候选。\n产出：按 run 一条主候选；正常→method，失败/异常→bug（附下次如何避免）；同 run 多 result 按时间分别写；允许不同时间重复并存，不因相似跳过。\n提交：候选写 candidates/<run>_<ts>.json，建 Issue 交 翰林院·bszT14，标题 [待质检] <task>/<run> · <title>。\n台账：ledger.jsonl（node/task/run/result_dir/extracted_at/candidate/evidence_sha），备份到 evidence/noahsark/.ledger/；允许重提，旧候选标 superseded。\n台账必须记证据指纹 manifest_sha：每轮比对，指纹变了视为需重提炼（补传/追加后自动重跑），无需人工提醒。"
     },
     {
       "id": "review_pipeline",
