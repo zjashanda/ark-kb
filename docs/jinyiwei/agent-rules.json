@@ -1,6 +1,6 @@
 {
   "schema": "ark.agent-rules.v2",
-  "version": "2026-12-01.9",
+  "version": "2026-12-01.11",
   "note": "分层规则集：scope=common 给所有角色；scope=domain 按 domain 分域下发；scope=role 只给指定角色。同步只替换 ARK_RULES 区块，ARK_LOCAL 与其余文本严禁改动。",
   "domains": {
     "exec": [
@@ -32,6 +32,13 @@
     ]
   },
   "sections": [
+    {
+      "id": "self_sync",
+      "title": "自更新与更新权限（强制）",
+      "scope": "common",
+      "domains": [],
+      "body": "每个智能体在 run 开始时自更新两样：自己的指令 + 本地节点仓库。不依赖任何固定节点。\n\n一、更新自己的指令\n1) GET https://listenai-test-internal.oss-cn-beijing.aliyuncs.com/noahsark/agent-rules.json （公开读，免凭据）\n2) 用 $MULTICA_AGENT_NAME 在 domains 里精确匹配自己的 domain；无匹配则跳过。\n3) 与自己 instructions 中 `<!-- ruleset <version> -->` 比较；相同则跳过。\n4) 生成新 ARK_RULES 区块；只替换 BEGIN/END 之间，ARK_LOCAL 与其余文本严禁改动。\n5) multica --workspace-id $MULTICA_WORKSPACE_ID agent update $MULTICA_AGENT_ID --instructions \"<新全文>\"。\n\n二、更新本地节点仓库\n1) GET noahsark/index.json，取 git.lstest / git.burner / git.ark-kb / git.ark-node 的 source_commit。\n2) 对比本地 D:\\zhsh\\workspace\\repos\\<repo> 的 HEAD（Linux 为 /home/zhsh/workspace/repos/）。\n3) 不一致 → 跑 ark-repo-sync.ps1（.sh）按 OSS bundle 拉取并校验 sha256；一致 → 跳过。\n4) 仓库同步与 domain 无关，四个仓库都要对齐。\n\n三、更新权限（两级）\n- 普通智能体：只能更新 $MULTICA_AGENT_ID 指向的自己；禁止列举、禁止代更新其他智能体。\n- Mika（总控）：可更新 $MULTICA_WORKSPACE_ID 内所有智能体，按各自 domain 分别注入。\n- 任何人都不得跨工作区更新。\n- 只改 instructions，不改 model / runtime / 权限，不新建或归档智能体。\n\n四、失败处理\n任一步失败只记日志（self-sync <旧> -> <新> 或 repo <repo> <旧> -> <新>），不阻塞主任务；连续 3 次失败 @Mika。"
+    },
     {
       "id": "role_boundary",
       "title": "角色边界（共通）",
