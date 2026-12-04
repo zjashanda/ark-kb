@@ -1,7 +1,7 @@
 {
   "schema": "ark.agent-rules.v2",
-  "version": "2026-12-02.3",
-  "note": "2026-12-02.3：issue_projection 增补——建单必须指派审批人；证据 URI 必须可回读；入库侧记录 evidence_check，不再默认 verified=true。",
+  "version": "2026-12-04.1",
+  "note": "2026-12-04.1：8090 上传契约对齐服务端 1.1.0——补 X-Ark-Node / X-Expected-SHA256 请求头、上传前 preflight 自检、单文件 2GiB 上限与精简回执；明确路径第 2 段固定 noahsark、第 3 段才是机器名。",
   "domains": {
     "exec": [
       "锦衣卫"
@@ -101,7 +101,7 @@
       "domains": [
         "exec"
       ],
-      "body": "evidence/noahsark/<node>/<task>/<run>/：01-task / 02-plan / 03-scripts / 04-artifacts（含 serial_logs 原始串口日志）。\n目录结构是硬契约：key 必须为 <node>/<task>/<run>/<01-task|02-plan|03-scripts|04-artifacts>/<file>，四段缺一即为不合规；禁止把文件平铺到 <node>/<task>/ 或 <node>/<task>/<run>/ 根下；禁止自造第 5 类目录（patch/probe 等须放 04-artifacts 下）。\n全量上传，不裁剪不压缩；单元=run 目录，唯一不覆盖；\n差分：先 list 该 run 前缀拿已有 key，只传本地有远端无的；同 key 同 sha 跳过；不同 sha 不覆盖（新版进新 run）；\n回执：新增 n / 跳过 k / 失败 f，并把每文件 path+sha+状态写进 manifest.upload.json 落在该 run 目录；服务端可查询确认哪些已传；\n触发：任务收尾自动 + 每日 21:00 兜底，也可经 Mika/智能体手动触发。\n证据区只读：任何角色的提炼/分析产物（candidates-preview、manifest 副本、临时 CSV）一律写本地，禁止写回 8090 证据目录；证据目录只允许追加原始证据，禁止修改与删除（清理除外）。"
+      "body": "evidence/noahsark/<node>/<task>/<run>/：01-task / 02-plan / 03-scripts / 04-artifacts（含 serial_logs 原始串口日志）。\n目录结构是硬契约：key 必须为 <node>/<task>/<run>/<01-task|02-plan|03-scripts|04-artifacts>/<file>，四段缺一即为不合规；禁止把文件平铺到 <node>/<task>/ 或 <node>/<task>/<run>/ 根下；禁止自造第 5 类目录（patch/probe 等须放 04-artifacts 下）。\n请求头必须带 X-Ark-Node=<node> 与 X-Expected-SHA256=<64 位十六进制>；路径第 2 段固定 noahsark（归属批次），第 3 段才是机器名。\n上传前先 POST /storage/v1/preflight 自检（不落盘，返回逐项 checks）；403 node_mismatch 按返回的 suggested_path 改路径后重试；429 按 Retry-After 退避；413 too_large 表示超过 2GiB，需精简。\n全量上传优先；单文件 >2GiB 时先本地精简再上传，并补 receipts 回执（trimmed=true、original_bytes、original_sha256）；单元=run 目录，唯一不覆盖；\n差分：先 list 该 run 前缀拿已有 key，只传本地有远端无的；同 key 同 sha 跳过；不同 sha 不覆盖（新版进新 run）；\n回执：新增 n / 跳过 k / 失败 f，并把每文件 path+sha+状态写进 manifest.upload.json 落在该 run 目录；服务端可查询确认哪些已传；\n触发：任务收尾自动 + 每日 21:00 兜底，也可经 Mika/智能体手动触发。\n证据区只读：任何角色的提炼/分析产物（candidates-preview、manifest 副本、临时 CSV）一律写本地，禁止写回 8090 证据目录；证据目录只允许追加原始证据，禁止修改与删除（清理除外）。"
     },
     {
       "id": "extraction",
@@ -198,7 +198,7 @@
       "id": "storage_layout",
       "title": "8090 存储布局契约（运维域/全角色）",
       "scope": "common",
-      "body": "8090 evidence 只接受 <node>/<task>/<run>/<01-task|02-plan|03-scripts|04-artifacts>/<file> 四段结构。\n服务端负责校验：非标准路径应记录并标记（观察期）或拒绝（严格期）；\n上传方负责按结构写入；提炼方负责把不合规目录列出来；三方共同保证布局一致。\n例外（需显式白名单）：lstest-patch（profile 补丁）、canary 任务的历史目录。"
+      "body": "8090 evidence 只接受 <node>/<task>/<run>/<01-task|02-plan|03-scripts|04-artifacts>/<file> 四段结构。\n服务端负责校验：非标准路径应记录并标记（观察期）或拒绝（严格期）；\n上传方负责按结构写入；提炼方负责把不合规目录列出来；三方共同保证布局一致。\n例外（需显式白名单）：lstest-patch（profile 补丁）、canary 任务的历史目录。\n路径第 2 段固定 noahsark（归属批次），第 3 段才是机器名；把机器名放第 2 段会被判 node_mismatch。\n上传前用 POST /storage/v1/preflight 自检；服务端 403 node_mismatch 会返回 suggested_path。\n单文件上限 2GiB；超过须精简后上传，并写 receipts 回执留痕。"
     },
     {
       "id": "issue_projection",
