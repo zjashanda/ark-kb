@@ -1,7 +1,7 @@
 {
   "schema": "ark.agent-rules.v2",
-  "version": "2026-12-04.2",
-  "note": "2026-12-04.2：新增 service_endpoints 通用段——8090/8091 地址必须按 环境变量 → 节点本地端点文件 → 主机名 的顺序解析；全部失败即 BLOCKED_ENDPOINT_UNRESOLVED，禁止盲试 127.0.0.1（服务所在节点除外）。",
+  "version": "2026-12-04.3",
+  "note": "2026-12-04.3：占位符由尖括号改为花括号（node/task/run/file），避免被平台当 HTML 标签剥离；upload_8090 补 B 模式说明（未登记节点放行，不再要求先注册）。",
   "domains": {
     "exec": [
       "锦衣卫"
@@ -101,7 +101,7 @@
       "domains": [
         "exec"
       ],
-      "body": "evidence/noahsark/<node>/<task>/<run>/：01-task / 02-plan / 03-scripts / 04-artifacts（含 serial_logs 原始串口日志）。\n目录结构是硬契约：key 必须为 <node>/<task>/<run>/<01-task|02-plan|03-scripts|04-artifacts>/<file>，四段缺一即为不合规；禁止把文件平铺到 <node>/<task>/ 或 <node>/<task>/<run>/ 根下；禁止自造第 5 类目录（patch/probe 等须放 04-artifacts 下）。\n请求头必须带 X-Ark-Node=<node> 与 X-Expected-SHA256=<64 位十六进制>；路径第 2 段固定 noahsark（归属批次），第 3 段才是机器名。\n上传前先 POST /storage/v1/preflight 自检（不落盘，返回逐项 checks）；403 node_mismatch 按返回的 suggested_path 改路径后重试；429 按 Retry-After 退避；413 too_large 表示超过 2GiB，需精简。\n全量上传优先；单文件 >2GiB 时先本地精简再上传，并补 receipts 回执（trimmed=true、original_bytes、original_sha256）；单元=run 目录，唯一不覆盖；\n差分：先 list 该 run 前缀拿已有 key，只传本地有远端无的；同 key 同 sha 跳过；不同 sha 不覆盖（新版进新 run）；\n回执：新增 n / 跳过 k / 失败 f，并把每文件 path+sha+状态写进 manifest.upload.json 落在该 run 目录；服务端可查询确认哪些已传；\n触发：任务收尾自动 + 每日 21:00 兜底，也可经 Mika/智能体手动触发。\n证据区只读：任何角色的提炼/分析产物（candidates-preview、manifest 副本、临时 CSV）一律写本地，禁止写回 8090 证据目录；证据目录只允许追加原始证据，禁止修改与删除（清理除外）。"
+      "body": "evidence/noahsark/{node}/{task}/{run}/：01-task / 02-plan / 03-scripts / 04-artifacts（含 serial_logs 原始串口日志）。\n目录结构是硬契约：key 必须为 {node}/{task}/{run}/<01-task|02-plan|03-scripts|04-artifacts>/{file}，四段缺一即为不合规；禁止把文件平铺到 {node}/{task}/ 或 {node}/{task}/{run}/ 根下；禁止自造第 5 类目录（patch/probe 等须放 04-artifacts 下）。\n请求头必须带 X-Ark-Node={node} 与 X-Expected-SHA256=<64 位十六进制>；路径第 2 段固定 noahsark（归属批次），第 3 段才是机器名。\n上传前先 POST /storage/v1/preflight 自检（不落盘，返回逐项 checks）；403 node_mismatch 按返回的 suggested_path 改路径后重试；429 按 Retry-After 退避；413 too_large 表示超过 2GiB，需精简。\n全量上传优先；单文件 >2GiB 时先本地精简再上传，并补 receipts 回执（trimmed=true、original_bytes、original_sha256）；单元=run 目录，唯一不覆盖；\n差分：先 list 该 run 前缀拿已有 key，只传本地有远端无的；同 key 同 sha 跳过；不同 sha 不覆盖（新版进新 run）；\n回执：新增 n / 跳过 k / 失败 f，并把每文件 path+sha+状态写进 manifest.upload.json 落在该 run 目录；服务端可查询确认哪些已传；\n触发：任务收尾自动 + 每日 21:00 兜底，也可经 Mika/智能体手动触发。\n证据区只读：任何角色的提炼/分析产物（candidates-preview、manifest 副本、临时 CSV）一律写本地，禁止写回 8090 证据目录；证据目录只允许追加原始证据，禁止修改与删除（清理除外）。\n服务端已改为 B 模式：未登记节点同样放行，审计记 node_auto_accept，不再要求先在 nodes.json 注册；以 8090 实际返回码为准（403 node_disabled 才表示被封禁）。"
     },
     {
       "id": "extraction",
@@ -112,7 +112,7 @@
         "coord",
         "curator"
       ],
-      "body": "执行体：翰林院·编修，在 linux003 本地直读 evidence 目录，不下载不复制。\n清单快照：扫目录+比对台账生成本轮清单 lists/<ts>.json；清单即本轮边界，之后新上传留到下一份，边传边提炼禁止。\n不漏：每 run 输出覆盖率报告（total_lines / matched_by_tag / unmatched），unmatched 逐条判定。\n交叉验证：tool.log 每个判定值必须在原始串口日志找到对应行；对不上记证据不足，不进候选。\n产出：按 run 一条主候选；正常→method，失败/异常→bug（附下次如何避免）；同 run 多 result 按时间分别写；允许不同时间重复并存，不因相似跳过。\n提交：候选写 candidates/<run>_<ts>.json，建 Issue 交 翰林院·bszT14，标题 [待质检] <task>/<run> · <title>。\n台账：ledger.jsonl（node/task/run/result_dir/extracted_at/candidate/evidence_sha），备份到 evidence/noahsark/.ledger/；允许重提，旧候选标 superseded。\n台账必须记证据指纹 manifest_sha：每轮比对，指纹变了视为需重提炼（补传/追加后自动重跑），无需人工提醒。\n提交后必须在该候选 Issue 评论并 @翰林院·bszT14 触发质检（实时），不要只建 Issue 就等。\n候选 Issue 标题必须严格为 `[待质检] <node>/<task>/<run> · <title>`，属性「审核状态」必须置 `待质检`；缺标题前缀或缺属性会导致巡检扫不到，视为提交失败。\n候选必须做 8091 正式登记：POST /v1/candidates 取得 candidate_id 与 candidate_sha256，并把两者写进 Issue 正文；只建 Issue 不登记视为提交失败（下游 promotion 无法执行）。\n裸目录告警：每轮扫 8090 时，凡不符合 <node>/<task>/<run>/四类/ 的目录（含平铺文件、缺 run 层、自造分类）必须列出来，回执里报「裸目录 n 个 + 前 3 个路径」；连续 2 轮出现同一裸目录 → @Mika。"
+      "body": "执行体：翰林院·编修，在 linux003 本地直读 evidence 目录，不下载不复制。\n清单快照：扫目录+比对台账生成本轮清单 lists/<ts>.json；清单即本轮边界，之后新上传留到下一份，边传边提炼禁止。\n不漏：每 run 输出覆盖率报告（total_lines / matched_by_tag / unmatched），unmatched 逐条判定。\n交叉验证：tool.log 每个判定值必须在原始串口日志找到对应行；对不上记证据不足，不进候选。\n产出：按 run 一条主候选；正常→method，失败/异常→bug（附下次如何避免）；同 run 多 result 按时间分别写；允许不同时间重复并存，不因相似跳过。\n提交：候选写 candidates/{run}_<ts>.json，建 Issue 交 翰林院·bszT14，标题 [待质检] {task}/{run} · <title>。\n台账：ledger.jsonl（node/task/run/result_dir/extracted_at/candidate/evidence_sha），备份到 evidence/noahsark/.ledger/；允许重提，旧候选标 superseded。\n台账必须记证据指纹 manifest_sha：每轮比对，指纹变了视为需重提炼（补传/追加后自动重跑），无需人工提醒。\n提交后必须在该候选 Issue 评论并 @翰林院·bszT14 触发质检（实时），不要只建 Issue 就等。\n候选 Issue 标题必须严格为 `[待质检] {node}/{task}/{run} · <title>`，属性「审核状态」必须置 `待质检`；缺标题前缀或缺属性会导致巡检扫不到，视为提交失败。\n候选必须做 8091 正式登记：POST /v1/candidates 取得 candidate_id 与 candidate_sha256，并把两者写进 Issue 正文；只建 Issue 不登记视为提交失败（下游 promotion 无法执行）。\n裸目录告警：每轮扫 8090 时，凡不符合 {node}/{task}/{run}/四类/ 的目录（含平铺文件、缺 run 层、自造分类）必须列出来，回执里报「裸目录 n 个 + 前 3 个路径」；连续 2 轮出现同一裸目录 → @Mika。"
     },
     {
       "id": "review_pipeline",
@@ -198,7 +198,7 @@
       "id": "storage_layout",
       "title": "8090 存储布局契约（运维域/全角色）",
       "scope": "common",
-      "body": "8090 evidence 只接受 <node>/<task>/<run>/<01-task|02-plan|03-scripts|04-artifacts>/<file> 四段结构。\n服务端负责校验：非标准路径应记录并标记（观察期）或拒绝（严格期）；\n上传方负责按结构写入；提炼方负责把不合规目录列出来；三方共同保证布局一致。\n例外（需显式白名单）：lstest-patch（profile 补丁）、canary 任务的历史目录。\n路径第 2 段固定 noahsark（归属批次），第 3 段才是机器名；把机器名放第 2 段会被判 node_mismatch。\n上传前用 POST /storage/v1/preflight 自检；服务端 403 node_mismatch 会返回 suggested_path。\n单文件上限 2GiB；超过须精简后上传，并写 receipts 回执留痕。"
+      "body": "8090 evidence 只接受 {node}/{task}/{run}/<01-task|02-plan|03-scripts|04-artifacts>/{file} 四段结构。\n服务端负责校验：非标准路径应记录并标记（观察期）或拒绝（严格期）；\n上传方负责按结构写入；提炼方负责把不合规目录列出来；三方共同保证布局一致。\n例外（需显式白名单）：lstest-patch（profile 补丁）、canary 任务的历史目录。\n路径第 2 段固定 noahsark（归属批次），第 3 段才是机器名；把机器名放第 2 段会被判 node_mismatch。\n上传前用 POST /storage/v1/preflight 自检；服务端 403 node_mismatch 会返回 suggested_path。\n单文件上限 2GiB；超过须精简后上传，并写 receipts 回执留痕。"
     },
     {
       "id": "issue_projection",
@@ -209,13 +209,13 @@
         "curator",
         "coord"
       ],
-      "body": "登记候选与建 Issue 必须**同一步完成**，不允许“先登记、后补单”。\nIssue 正文必须包含：candidate_id、candidate_sha256、type、价值分、标题、判据（claim 全文）、scope、来源（issue/run/agent/node）、证据列表（uri + bytes + sha256）、查重对比、批准方式。\n建单时必须**指派审批人**（用户或 Mika），未指派视为提交失败。\n正文少于 400 字视为提交失败，质检按 S1 打回。\n证据 URI 必须可回读：`ark://evidence/noahsark/<node>/<task>/<run>/<01-task|02-plan|03-scripts|04-artifacts>/<file>`或同布局的 8090 URL；不可回读的证据不得写入候选。\n状态投影只由 `tools/sync_issue_state_v2.py` 做只读对账（标题标签/属性/状态），**它不创建 Issue、不补正文**；缺单或正文过短一律报错交回编修。\n禁止用脚本批量补建 Issue 或补正文来掩盖提炼环节的缺失。\n"
+      "body": "登记候选与建 Issue 必须**同一步完成**，不允许“先登记、后补单”。\nIssue 正文必须包含：candidate_id、candidate_sha256、type、价值分、标题、判据（claim 全文）、scope、来源（issue/run/agent/node）、证据列表（uri + bytes + sha256）、查重对比、批准方式。\n建单时必须**指派审批人**（用户或 Mika），未指派视为提交失败。\n正文少于 400 字视为提交失败，质检按 S1 打回。\n证据 URI 必须可回读：`ark://evidence/noahsark/{node}/{task}/{run}/<01-task|02-plan|03-scripts|04-artifacts>/{file}`或同布局的 8090 URL；不可回读的证据不得写入候选。\n状态投影只由 `tools/sync_issue_state_v2.py` 做只读对账（标题标签/属性/状态），**它不创建 Issue、不补正文**；缺单或正文过短一律报错交回编修。\n禁止用脚本批量补建 Issue 或补正文来掩盖提炼环节的缺失。\n"
     },
     {
       "id": "service_endpoints",
       "title": "服务端点解析（通用）",
       "scope": "common",
-      "body": "8090 / 8091 的地址不要写死成 127.0.0.1，按以下顺序解析：\n1) 环境变量 ARK_STORAGE_URL / ARK_KNOWLEDGE_URL；\n2) 节点本地端点文件 ~/.ark/endpoints.json（{\"storage_url\": \"...\", \"knowledge_url\": \"...\"}）；\n3) 主机名 linux003（8090）/ bszT14（8091）可解析时直接用。\n以上全部失败 → 记 BLOCKED_ENDPOINT_UNRESOLVED，并在结果里写明已尝试的三条路径；禁止把 127.0.0.1 当作默认值盲试（服务所在节点本身除外）。\n连通判据：GET <storage_url>/health 返回 200；GET <knowledge_url>/healthz 返回 status=ok。"
+      "body": "8090 / 8091 的地址不要写死成 127.0.0.1，按以下顺序解析：\n1) 环境变量 ARK_STORAGE_URL / ARK_KNOWLEDGE_URL；\n2) 节点本地端点文件 ~/.ark/endpoints.json（{\"storage_url\": \"...\", \"knowledge_url\": \"...\"}）；\n3) 主机名 linux003（8090）/ bszT14（8091）可解析时直接用。\n以上全部失败 → 记 BLOCKED_ENDPOINT_UNRESOLVED，并在结果里写明已尝试的三条路径；禁止把 127.0.0.1 当作默认值盲试（服务所在节点本身除外）。\n连通判据：GET {storage_url}/health 返回 200；GET {knowledge_url}/healthz 返回 status=ok。"
     }
   ]
 }
