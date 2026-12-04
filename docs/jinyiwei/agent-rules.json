@@ -1,7 +1,7 @@
 {
   "schema": "ark.agent-rules.v2",
-  "version": "2026-12-04.1",
-  "note": "2026-12-04.1：8090 上传契约对齐服务端 1.1.0——补 X-Ark-Node / X-Expected-SHA256 请求头、上传前 preflight 自检、单文件 2GiB 上限与精简回执；明确路径第 2 段固定 noahsark、第 3 段才是机器名。",
+  "version": "2026-12-04.2",
+  "note": "2026-12-04.2：新增 service_endpoints 通用段——8090/8091 地址必须按 环境变量 → 节点本地端点文件 → 主机名 的顺序解析；全部失败即 BLOCKED_ENDPOINT_UNRESOLVED，禁止盲试 127.0.0.1（服务所在节点除外）。",
   "domains": {
     "exec": [
       "锦衣卫"
@@ -210,6 +210,12 @@
         "coord"
       ],
       "body": "登记候选与建 Issue 必须**同一步完成**，不允许“先登记、后补单”。\nIssue 正文必须包含：candidate_id、candidate_sha256、type、价值分、标题、判据（claim 全文）、scope、来源（issue/run/agent/node）、证据列表（uri + bytes + sha256）、查重对比、批准方式。\n建单时必须**指派审批人**（用户或 Mika），未指派视为提交失败。\n正文少于 400 字视为提交失败，质检按 S1 打回。\n证据 URI 必须可回读：`ark://evidence/noahsark/<node>/<task>/<run>/<01-task|02-plan|03-scripts|04-artifacts>/<file>`或同布局的 8090 URL；不可回读的证据不得写入候选。\n状态投影只由 `tools/sync_issue_state_v2.py` 做只读对账（标题标签/属性/状态），**它不创建 Issue、不补正文**；缺单或正文过短一律报错交回编修。\n禁止用脚本批量补建 Issue 或补正文来掩盖提炼环节的缺失。\n"
+    },
+    {
+      "id": "service_endpoints",
+      "title": "服务端点解析（通用）",
+      "scope": "common",
+      "body": "8090 / 8091 的地址不要写死成 127.0.0.1，按以下顺序解析：\n1) 环境变量 ARK_STORAGE_URL / ARK_KNOWLEDGE_URL；\n2) 节点本地端点文件 ~/.ark/endpoints.json（{\"storage_url\": \"...\", \"knowledge_url\": \"...\"}）；\n3) 主机名 linux003（8090）/ bszT14（8091）可解析时直接用。\n以上全部失败 → 记 BLOCKED_ENDPOINT_UNRESOLVED，并在结果里写明已尝试的三条路径；禁止把 127.0.0.1 当作默认值盲试（服务所在节点本身除外）。\n连通判据：GET <storage_url>/health 返回 200；GET <knowledge_url>/healthz 返回 status=ok。"
     }
   ]
 }
