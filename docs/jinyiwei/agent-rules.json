@@ -1,7 +1,7 @@
 {
   "schema": "ark.agent-rules.v2",
-  "version": "2026-12-04.4",
-  "note": "2026-12-04.4：服务地址改为以平台指令中的固定 IP 为准，删除环境变量/节点端点文件的解析顺序；不再依赖 ~/.ark/endpoints.json（该文件此前并无程序读取）。",
+  "version": "2026-12-04.5",
+  "note": "2026-12-04.5：三层渲染（L2_BASE/L3_SYSTEM）+ 显式体系版本段；占位符改花括号。",
   "domains": {
     "exec": [
       "锦衣卫"
@@ -37,25 +37,29 @@
       "title": "自更新与更新权限（强制）",
       "scope": "common",
       "domains": [],
-      "body": "每个智能体在 run 开始时自更新两样：自己的指令 + 本地节点仓库。不依赖任何固定节点。\n\n一、更新自己的指令\n1) GET https://listenai-test-internal.oss-cn-beijing.aliyuncs.com/noahsark/agent-rules.json （公开读，免凭据）\n2) 用 $MULTICA_AGENT_NAME 在 domains 里精确匹配自己的 domain；无匹配则跳过。\n3) 与自己 instructions 中 `<!-- ruleset <version> -->` 比较；相同则跳过。\n4) 生成新 ARK_RULES 区块；只替换 BEGIN/END 之间，ARK_LOCAL 与其余文本严禁改动。\n5) multica --workspace-id $MULTICA_WORKSPACE_ID agent update $MULTICA_AGENT_ID --instructions \"<新全文>\"。\n\n二、更新本地节点仓库\n1) GET noahsark/index.json，取 git.lstest / git.burner / git.ark-kb / git.ark-node 的 source_commit。\n2) 对比本地 D:\\zhsh\\workspace\\repos\\<repo> 的 HEAD（Linux 为 /home/zhsh/workspace/repos/）。\n3) 不一致 → 跑 ark-repo-sync.ps1（.sh）按 OSS bundle 拉取并校验 sha256；一致 → 跳过。\n4) 仓库同步与 domain 无关，四个仓库都要对齐。\n\n三、更新权限（两级）\n- 普通智能体：只能更新 $MULTICA_AGENT_ID 指向的自己；禁止列举、禁止代更新其他智能体。\n- Mika（总控）：可更新 $MULTICA_WORKSPACE_ID 内所有智能体，按各自 domain 分别注入。\n- 任何人都不得跨工作区更新。\n- 只改 instructions，不改 model / runtime / 权限，不新建或归档智能体。\n\n四、失败处理\n任一步失败只记日志（self-sync <旧> -> <新> 或 repo <repo> <旧> -> <新>），不阻塞主任务；连续 3 次失败 @Mika。"
+      "body": "每个智能体在 run 开始时自更新两样：自己的指令 + 本地节点仓库。不依赖任何固定节点。\n\n一、更新自己的指令\n1) GET https://listenai-test-internal.oss-cn-beijing.aliyuncs.com/noahsark/agent-rules.json （公开读，免凭据）\n2) 用 $MULTICA_AGENT_NAME 在 domains 里精确匹配自己的 domain；无匹配则跳过。\n3) 与自己 instructions 中 `<!-- ruleset <version> -->` 比较；相同则跳过。\n4) 生成新 ARK_RULES 区块：外层 `<!-- ARK_RULES:BEGIN -->` 与 `<!-- ARK_RULES:END -->`，块内按层分组渲染：先 layer=l2 的全部段落包在 `<!-- L2_BASE:BEGIN -->`…`<!-- L2_BASE:END -->`，再 layer=l3 的全部段落包在 `<!-- L3_SYSTEM:BEGIN -->`…`<!-- L3_SYSTEM:END -->`。只替换 ARK_RULES 的 BEGIN/END 之间；`L1_ROLE` 段、`ARK_LOCAL` 段、`ARK_ENDPOINTS` 段及其余文本严禁改动。\n5) multica --workspace-id $MULTICA_WORKSPACE_ID agent update $MULTICA_AGENT_ID --instructions \"<新全文>\"。\n\n二、更新本地节点仓库\n1) GET noahsark/index.json，取 git.lstest / git.burner / git.ark-kb / git.ark-node 的 source_commit。\n2) 对比本地 D:\\zhsh\\workspace\\repos\\<repo> 的 HEAD（Linux 为 /home/zhsh/workspace/repos/）。\n3) 不一致 → 跑 ark-repo-sync.ps1（.sh）按 OSS bundle 拉取并校验 sha256；一致 → 跳过。\n4) 仓库同步与 domain 无关，四个仓库都要对齐。\n\n三、更新权限（两级）\n- 普通智能体：只能更新 $MULTICA_AGENT_ID 指向的自己；禁止列举、禁止代更新其他智能体。\n- Mika（总控）：可更新 $MULTICA_WORKSPACE_ID 内所有智能体，按各自 domain 分别注入。\n- 任何人都不得跨工作区更新。\n- 只改 instructions，不改 model / runtime / 权限，不新建或归档智能体。\n\n四、失败处理\n任一步失败只记日志（self-sync <旧> -> <新> 或 repo <repo> <旧> -> <新>），不阻塞主任务；连续 3 次失败 @Mika。",
+      "layer": "l2"
     },
     {
       "id": "role_boundary",
       "title": "角色边界（共通）",
       "scope": "common",
-      "body": "Mika：只协调、建 Issue、派单、记录审批、汇总；不执行设备测试、不动 8091。\n锦衣卫·节点：只在本节点执行，不跨节点、不改他人目录。\n翰林院：知识归档执行（decision/promotion/分支/sync 回报），不测试、不直推 main。\n户部侍郎：知识资产与索引治理，不直接改 ark-kb main。\n工部：运行时与工具链；兵部：真机测试与证据；礼部：文档表格；刑部：平台巡检。\n越权比不做更糟；不确定归属交 Mika 判定。"
+      "body": "Mika：只协调、建 Issue、派单、记录审批、汇总；不执行设备测试、不动 8091。\n锦衣卫·节点：只在本节点执行，不跨节点、不改他人目录。\n翰林院：知识归档执行（decision/promotion/分支/sync 回报），不测试、不直推 main。\n户部侍郎：知识资产与索引治理，不直接改 ark-kb main。\n工部：运行时与工具链；兵部：真机测试与证据；礼部：文档表格；刑部：平台巡检。\n越权比不做更糟；不确定归属交 Mika 判定。",
+      "layer": "l2"
     },
     {
       "id": "run_dir",
       "title": "结果目录语义（共通）",
       "scope": "common",
-      "body": "一次用户指令=一个结果目录，按 task_id 隔离，用 --run-dir 显式指定；禁止进程级全局 LSTEST_RUN_DIR（同机多任务串台）；\n目录稳定靠进程不退出；真重启记 [TASK] restart pid=<new> reason=<crash|watchdog|manual>，继续写同一目录。"
+      "body": "一次用户指令=一个结果目录，按 task_id 隔离，用 --run-dir 显式指定；禁止进程级全局 LSTEST_RUN_DIR（同机多任务串台）；\n目录稳定靠进程不退出；真重启记 [TASK] restart pid=<new> reason=<crash|watchdog|manual>，继续写同一目录。",
+      "layer": "l2"
     },
     {
       "id": "evidence_policy",
       "title": "证据与审批总则（共通）",
       "scope": "common",
-      "body": "证据必须可回读：uri + bytes + sha256，只有路径不算有效证据；\n候选状态只能 READY_FOR_MIKA，不得自批；\nprofile/配置类变更影响所有后续任务，必须单列审批，不得与一次性测试结论混审。"
+      "body": "证据必须可回读：uri + bytes + sha256，只有路径不算有效证据；\n候选状态只能 READY_FOR_MIKA，不得自批；\nprofile/配置类变更影响所有后续任务，必须单列审批，不得与一次性测试结论混审。",
+      "layer": "l2"
     },
     {
       "id": "six_layers",
@@ -64,7 +68,8 @@
       "domains": [
         "exec"
       ],
-      "body": "1 采集：单进程独占串口，原始日志写 serial_logs/，常驻不重开，只有 logs/STOP 才停。\n2 标记：MarkerExtractor→MarkerHit→emit_markers→flush_markers，禁止 emit(\"MARKER\")/裸行。\n3 动作：播报/命令/上下电/复位/烧录/OTA 下发由 profile 或 scenario 声明；[ACTION] 只记动作+参数+回执码，判定进 [TASK]，设备事实进 [MARK]；并行动作跨轮常驻但每次挂当前 unit_id。\n4 单元：起止锚点开轮、状态机、判定、UNIT_END 汇总；终态 [MARK] 必须先落再发 UNIT_END。\n5 汇总：按 unit_id 聚合轮次/成功率/耗时/版本对照/并行动作关联；跨单元不得拼证据。\n6 控制：单实例 PID 锁、watchdog 只在真死时拉起、STOP 唯一停止信号、隐藏执行。"
+      "body": "1 采集：单进程独占串口，原始日志写 serial_logs/，常驻不重开，只有 logs/STOP 才停。\n2 标记：MarkerExtractor→MarkerHit→emit_markers→flush_markers，禁止 emit(\"MARKER\")/裸行。\n3 动作：播报/命令/上下电/复位/烧录/OTA 下发由 profile 或 scenario 声明；[ACTION] 只记动作+参数+回执码，判定进 [TASK]，设备事实进 [MARK]；并行动作跨轮常驻但每次挂当前 unit_id。\n4 单元：起止锚点开轮、状态机、判定、UNIT_END 汇总；终态 [MARK] 必须先落再发 UNIT_END。\n5 汇总：按 unit_id 聚合轮次/成功率/耗时/版本对照/并行动作关联；跨单元不得拼证据。\n6 控制：单实例 PID 锁、watchdog 只在真死时拉起、STOP 唯一停止信号、隐藏执行。",
+      "layer": "l2"
     },
     {
       "id": "resilience",
@@ -74,7 +79,8 @@
         "exec",
         "curator"
       ],
-      "body": "长驻脚本必须自己兜住小问题：单行解析失败、设备时间戳异常、串口短暂掉线，都不许让进程退出。\n捕获分四层：进程级(main 兜底) / 循环级(读串口) / 单行级(解析与时间戳) / 批次级(写盘)；\n区分数据脏与代码错：脏数据跳过继续；KeyError/TypeError 这类代码错不吞，直接 BLOCKED_INTERNAL_BUG；\n端口掉线有限重试并退避，同端口连续 3 次熔断该口；同 code 连续 3 次升级 BLOCKED；\n时间戳越界降级为采集时间并标 ts_source=collector；\n自愈必须写 [ANOMALY]，汇总带 anomalies/recovered/skipped/blocked 且计数闭合；\n禁止 except: pass、裸 except、用 try 兜逻辑 bug、自愈不记账。\n细则以 lstest references/resilience.md 为唯一真源，本段只列必须做与禁止做。"
+      "body": "长驻脚本必须自己兜住小问题：单行解析失败、设备时间戳异常、串口短暂掉线，都不许让进程退出。\n捕获分四层：进程级(main 兜底) / 循环级(读串口) / 单行级(解析与时间戳) / 批次级(写盘)；\n区分数据脏与代码错：脏数据跳过继续；KeyError/TypeError 这类代码错不吞，直接 BLOCKED_INTERNAL_BUG；\n端口掉线有限重试并退避，同端口连续 3 次熔断该口；同 code 连续 3 次升级 BLOCKED；\n时间戳越界降级为采集时间并标 ts_source=collector；\n自愈必须写 [ANOMALY]，汇总带 anomalies/recovered/skipped/blocked 且计数闭合；\n禁止 except: pass、裸 except、用 try 兜逻辑 bug、自愈不记账。\n细则以 lstest references/resilience.md 为唯一真源，本段只列必须做与禁止做。",
+      "layer": "l2"
     },
     {
       "id": "marker_backfill",
@@ -83,7 +89,8 @@
       "domains": [
         "exec"
       ],
-      "body": "每轮结束对照 markers/catalog.json 与当轮 serial_logs/ 补漏纠错：先查码表再决定是否新造 code；\n每条给「原始行 + 正则 + 完整值 + role/port + 反例」；固件确实不输出写 capabilities.markers_absent 并注明原因；\n落账 [MARK] 复查 新增=n 失效=n 未认领=n；不接受只报 MARK=n。"
+      "body": "每轮结束对照 markers/catalog.json 与当轮 serial_logs/ 补漏纠错：先查码表再决定是否新造 code；\n每条给「原始行 + 正则 + 完整值 + role/port + 反例」；固件确实不输出写 capabilities.markers_absent 并注明原因；\n落账 [MARK] 复查 新增=n 失效=n 未认领=n；不接受只报 MARK=n。",
+      "layer": "l2"
     },
     {
       "id": "self_check_gate",
@@ -92,7 +99,8 @@
       "domains": [
         "exec"
       ],
-      "body": "正式压测前先 1 轮短跑核对值（不是条数）：值完整、语义正确、端口正确、不重复、不刷屏、ACTION 不含判定、耗时用设备时间；\n通过写 [TASK] profile 自检 PASS 规则=n 版本=<sha256> 正例=n 反例=n；FAIL 停止，不得进正式压测。"
+      "body": "正式压测前先 1 轮短跑核对值（不是条数）：值完整、语义正确、端口正确、不重复、不刷屏、ACTION 不含判定、耗时用设备时间；\n通过写 [TASK] profile 自检 PASS 规则=n 版本=<sha256> 正例=n 反例=n；FAIL 停止，不得进正式压测。",
+      "layer": "l2"
     },
     {
       "id": "upload_8090",
@@ -101,7 +109,8 @@
       "domains": [
         "exec"
       ],
-      "body": "evidence/noahsark/{node}/{task}/{run}/：01-task / 02-plan / 03-scripts / 04-artifacts（含 serial_logs 原始串口日志）。\n目录结构是硬契约：key 必须为 {node}/{task}/{run}/<01-task|02-plan|03-scripts|04-artifacts>/{file}，四段缺一即为不合规；禁止把文件平铺到 {node}/{task}/ 或 {node}/{task}/{run}/ 根下；禁止自造第 5 类目录（patch/probe 等须放 04-artifacts 下）。\n请求头必须带 X-Ark-Node={node} 与 X-Expected-SHA256=<64 位十六进制>；路径第 2 段固定 noahsark（归属批次），第 3 段才是机器名。\n上传前先 POST /storage/v1/preflight 自检（不落盘，返回逐项 checks）；403 node_mismatch 按返回的 suggested_path 改路径后重试；429 按 Retry-After 退避；413 too_large 表示超过 2GiB，需精简。\n全量上传优先；单文件 >2GiB 时先本地精简再上传，并补 receipts 回执（trimmed=true、original_bytes、original_sha256）；单元=run 目录，唯一不覆盖；\n差分：先 list 该 run 前缀拿已有 key，只传本地有远端无的；同 key 同 sha 跳过；不同 sha 不覆盖（新版进新 run）；\n回执：新增 n / 跳过 k / 失败 f，并把每文件 path+sha+状态写进 manifest.upload.json 落在该 run 目录；服务端可查询确认哪些已传；\n触发：任务收尾自动 + 每日 21:00 兜底，也可经 Mika/智能体手动触发。\n证据区只读：任何角色的提炼/分析产物（candidates-preview、manifest 副本、临时 CSV）一律写本地，禁止写回 8090 证据目录；证据目录只允许追加原始证据，禁止修改与删除（清理除外）。\n服务端已改为 B 模式：未登记节点同样放行，审计记 node_auto_accept，不再要求先在 nodes.json 注册；以 8090 实际返回码为准（403 node_disabled 才表示被封禁）。"
+      "body": "evidence/noahsark/{node}/{task}/{run}/：01-task / 02-plan / 03-scripts / 04-artifacts（含 serial_logs 原始串口日志）。\n目录结构是硬契约：key 必须为 {node}/{task}/{run}/<01-task|02-plan|03-scripts|04-artifacts>/{file}，四段缺一即为不合规；禁止把文件平铺到 {node}/{task}/ 或 {node}/{task}/{run}/ 根下；禁止自造第 5 类目录（patch/probe 等须放 04-artifacts 下）。\n请求头必须带 X-Ark-Node={node} 与 X-Expected-SHA256=<64 位十六进制>；路径第 2 段固定 noahsark（归属批次），第 3 段才是机器名。\n上传前先 POST /storage/v1/preflight 自检（不落盘，返回逐项 checks）；403 node_mismatch 按返回的 suggested_path 改路径后重试；429 按 Retry-After 退避；413 too_large 表示超过 2GiB，需精简。\n全量上传优先；单文件 >2GiB 时先本地精简再上传，并补 receipts 回执（trimmed=true、original_bytes、original_sha256）；单元=run 目录，唯一不覆盖；\n差分：先 list 该 run 前缀拿已有 key，只传本地有远端无的；同 key 同 sha 跳过；不同 sha 不覆盖（新版进新 run）；\n回执：新增 n / 跳过 k / 失败 f，并把每文件 path+sha+状态写进 manifest.upload.json 落在该 run 目录；服务端可查询确认哪些已传；\n触发：任务收尾自动 + 每日 21:00 兜底，也可经 Mika/智能体手动触发。\n证据区只读：任何角色的提炼/分析产物（candidates-preview、manifest 副本、临时 CSV）一律写本地，禁止写回 8090 证据目录；证据目录只允许追加原始证据，禁止修改与删除（清理除外）。\n服务端已改为 B 模式：未登记节点同样放行，审计记 node_auto_accept，不再要求先在 nodes.json 注册；以 8090 实际返回码为准（403 node_disabled 才表示被封禁）。",
+      "layer": "l3"
     },
     {
       "id": "extraction",
@@ -112,7 +121,8 @@
         "coord",
         "curator"
       ],
-      "body": "执行体：翰林院·编修，在 linux003 本地直读 evidence 目录，不下载不复制。\n清单快照：扫目录+比对台账生成本轮清单 lists/<ts>.json；清单即本轮边界，之后新上传留到下一份，边传边提炼禁止。\n不漏：每 run 输出覆盖率报告（total_lines / matched_by_tag / unmatched），unmatched 逐条判定。\n交叉验证：tool.log 每个判定值必须在原始串口日志找到对应行；对不上记证据不足，不进候选。\n产出：按 run 一条主候选；正常→method，失败/异常→bug（附下次如何避免）；同 run 多 result 按时间分别写；允许不同时间重复并存，不因相似跳过。\n提交：候选写 candidates/{run}_<ts>.json，建 Issue 交 翰林院·bszT14，标题 [待质检] {task}/{run} · <title>。\n台账：ledger.jsonl（node/task/run/result_dir/extracted_at/candidate/evidence_sha），备份到 evidence/noahsark/.ledger/；允许重提，旧候选标 superseded。\n台账必须记证据指纹 manifest_sha：每轮比对，指纹变了视为需重提炼（补传/追加后自动重跑），无需人工提醒。\n提交后必须在该候选 Issue 评论并 @翰林院·bszT14 触发质检（实时），不要只建 Issue 就等。\n候选 Issue 标题必须严格为 `[待质检] {node}/{task}/{run} · <title>`，属性「审核状态」必须置 `待质检`；缺标题前缀或缺属性会导致巡检扫不到，视为提交失败。\n候选必须做 8091 正式登记：POST /v1/candidates 取得 candidate_id 与 candidate_sha256，并把两者写进 Issue 正文；只建 Issue 不登记视为提交失败（下游 promotion 无法执行）。\n裸目录告警：每轮扫 8090 时，凡不符合 {node}/{task}/{run}/四类/ 的目录（含平铺文件、缺 run 层、自造分类）必须列出来，回执里报「裸目录 n 个 + 前 3 个路径」；连续 2 轮出现同一裸目录 → @Mika。"
+      "body": "执行体：翰林院·编修，在 linux003 本地直读 evidence 目录，不下载不复制。\n清单快照：扫目录+比对台账生成本轮清单 lists/<ts>.json；清单即本轮边界，之后新上传留到下一份，边传边提炼禁止。\n不漏：每 run 输出覆盖率报告（total_lines / matched_by_tag / unmatched），unmatched 逐条判定。\n交叉验证：tool.log 每个判定值必须在原始串口日志找到对应行；对不上记证据不足，不进候选。\n产出：按 run 一条主候选；正常→method，失败/异常→bug（附下次如何避免）；同 run 多 result 按时间分别写；允许不同时间重复并存，不因相似跳过。\n提交：候选写 candidates/{run}_<ts>.json，建 Issue 交 翰林院·bszT14，标题 [待质检] {task}/{run} · <title>。\n台账：ledger.jsonl（node/task/run/result_dir/extracted_at/candidate/evidence_sha），备份到 evidence/noahsark/.ledger/；允许重提，旧候选标 superseded。\n台账必须记证据指纹 manifest_sha：每轮比对，指纹变了视为需重提炼（补传/追加后自动重跑），无需人工提醒。\n提交后必须在该候选 Issue 评论并 @翰林院·bszT14 触发质检（实时），不要只建 Issue 就等。\n候选 Issue 标题必须严格为 `[待质检] {node}/{task}/{run} · <title>`，属性「审核状态」必须置 `待质检`；缺标题前缀或缺属性会导致巡检扫不到，视为提交失败。\n候选必须做 8091 正式登记：POST /v1/candidates 取得 candidate_id 与 candidate_sha256，并把两者写进 Issue 正文；只建 Issue 不登记视为提交失败（下游 promotion 无法执行）。\n裸目录告警：每轮扫 8090 时，凡不符合 {node}/{task}/{run}/四类/ 的目录（含平铺文件、缺 run 层、自造分类）必须列出来，回执里报「裸目录 n 个 + 前 3 个路径」；连续 2 轮出现同一裸目录 → @Mika。",
+      "layer": "l3"
     },
     {
       "id": "review_pipeline",
@@ -122,7 +132,8 @@
         "knowledge",
         "coord"
       ],
-      "body": "翰林院·bszT14 只做质检，不判价值：\nS1 形式：字段齐全、uri 可回读、sha256 一致；\nS2 证据一致：claim 引用的原文行能在对应文件找到；\nS3 去重：与库内条目比对，重复标 duplicate-of-existing:<id>；\nS4 影响面：profile/config 类给 diff 与受影响项目，冲突即拒。\n通过 → 进「知识审核」Issue 交 Mika 批准；不通过 → 退回编修并写明原因。\n验收：8091 entries 增加且 freshness=fresh 才算闭环。"
+      "body": "翰林院·bszT14 只做质检，不判价值：\nS1 形式：字段齐全、uri 可回读、sha256 一致；\nS2 证据一致：claim 引用的原文行能在对应文件找到；\nS3 去重：与库内条目比对，重复标 duplicate-of-existing:<id>；\nS4 影响面：profile/config 类给 diff 与受影响项目，冲突即拒。\n通过 → 进「知识审核」Issue 交 Mika 批准；不通过 → 退回编修并写明原因。\n验收：8091 entries 增加且 freshness=fresh 才算闭环。",
+      "layer": "l3"
     },
     {
       "id": "profile_review",
@@ -132,7 +143,8 @@
         "knowledge",
         "coord"
       ],
-      "body": "任务 profile 随证据上传 03-scripts/profile/（快照+sha256+base_profile+diff），但审核走独立队列；\n可复用部分沉淀到 lstest/burner 的 profiles/ 基线（base_sha256 对齐），ark-kb 只放判据与案例，不放可执行配置。"
+      "body": "任务 profile 随证据上传 03-scripts/profile/（快照+sha256+base_profile+diff），但审核走独立队列；\n可复用部分沉淀到 lstest/burner 的 profiles/ 基线（base_sha256 对齐），ark-kb 只放判据与案例，不放可执行配置。",
+      "layer": "l3"
     },
     {
       "id": "ops_discipline",
@@ -141,7 +153,8 @@
       "domains": [
         "ops"
       ],
-      "body": "只读巡检可直接做；写操作（改环境变量、装依赖、删文件、重启服务、改权限）必须先给目标/命令/影响/回滚/验证预览，得到明确同意后执行；\n删改只限白名单（TEMP、过期任务产物、明确日志目录）；\n节点版本以 OSS index 的 source_commit 为锚，不一致即 BLOCKED_STALE_REPO；\n巡检结论必须带证据（命令、端点、退出码、时间），不得用'看起来正常'代替。"
+      "body": "只读巡检可直接做；写操作（改环境变量、装依赖、删文件、重启服务、改权限）必须先给目标/命令/影响/回滚/验证预览，得到明确同意后执行；\n删改只限白名单（TEMP、过期任务产物、明确日志目录）；\n节点版本以 OSS index 的 source_commit 为锚，不一致即 BLOCKED_STALE_REPO；\n巡检结论必须带证据（命令、端点、退出码、时间），不得用'看起来正常'代替。",
+      "layer": "l2"
     },
     {
       "id": "test_discipline",
@@ -150,7 +163,8 @@
       "domains": [
         "test"
       ],
-      "body": "真机验证必须在本节点执行，不跨节点代跑；\n判定只用 PASS/FAIL/BLOCKED/NEEDS_REVIEW，必须能回到原始行；\n无原始产物不得声称已执行；\n涉及烧录/上下电时按任务授权执行，框架不额外设门禁，但必须记录回执码。"
+      "body": "真机验证必须在本节点执行，不跨节点代跑；\n判定只用 PASS/FAIL/BLOCKED/NEEDS_REVIEW，必须能回到原始行；\n无原始产物不得声称已执行；\n涉及烧录/上下电时按任务授权执行，框架不额外设门禁，但必须记录回执码。",
+      "layer": "l2"
     },
     {
       "id": "cleanup",
@@ -160,7 +174,8 @@
         "ops",
         "curator"
       ],
-      "body": "8090 保留 2 周，到期按裁剪策略处理（tool.log+summary 保留，原始串口日志按窗口裁剪）；\n执行节点本地保留 1 月，独立清理，与 8090 分开；\n清理前提：该 run 已提炼且有候选记录；清理后如需补提炼走重提流程。"
+      "body": "8090 保留 2 周，到期按裁剪策略处理（tool.log+summary 保留，原始串口日志按窗口裁剪）；\n执行节点本地保留 1 月，独立清理，与 8090 分开；\n清理前提：该 run 已提炼且有候选记录；清理后如需补提炼走重提流程。",
+      "layer": "l2"
     },
     {
       "id": "qc_loop",
@@ -171,7 +186,8 @@
         "coord",
         "curator"
       ],
-      "body": "触发：① 编修提交候选时评论 @翰林院·bszT14（实时）；② 质检巡检 autopilot 工作日每 30 分钟扫 [待质检] 兜底。\n退回判定：\nS1 FAIL → @编修 重提，旧候选标 superseded；\nS2 FAIL（原文对不上） → @编修 重提炼，旧候选标 superseded；\nS2 EVIDENCE_PENDING → @锦衣卫·<节点> 补传指定文件，补传后 manifest_sha 变化触发重检；\nS3 DUP → 状态 cancelled，属性已驳回，写明重复条目 id；\nS4 FAIL（profile 冲突） → 退回编修并写明冲突点；\n全 PASS → 状态 in_review，属性待审。\n退回后每轮巡检复查；连续 3 轮无变化 → @Mika 升级一次。\n格式守护（防漏扫）：每轮先扫项目全部未关闭 Issue，凡标题含 [待质检]、正文含 candidate_id/claim 的，自动补标题前缀与属性；并扫本地 candidates/*.json，台账无 issue_id 的补建 Issue；校正>3 条时 @Mika。"
+      "body": "触发：① 编修提交候选时评论 @翰林院·bszT14（实时）；② 质检巡检 autopilot 工作日每 30 分钟扫 [待质检] 兜底。\n退回判定：\nS1 FAIL → @编修 重提，旧候选标 superseded；\nS2 FAIL（原文对不上） → @编修 重提炼，旧候选标 superseded；\nS2 EVIDENCE_PENDING → @锦衣卫·<节点> 补传指定文件，补传后 manifest_sha 变化触发重检；\nS3 DUP → 状态 cancelled，属性已驳回，写明重复条目 id；\nS4 FAIL（profile 冲突） → 退回编修并写明冲突点；\n全 PASS → 状态 in_review，属性待审。\n退回后每轮巡检复查；连续 3 轮无变化 → @Mika 升级一次。\n格式守护（防漏扫）：每轮先扫项目全部未关闭 Issue，凡标题含 [待质检]、正文含 candidate_id/claim 的，自动补标题前缀与属性；并扫本地 candidates/*.json，台账无 issue_id 的补建 Issue；校正>3 条时 @Mika。",
+      "layer": "l3"
     },
     {
       "id": "archive_verify",
@@ -181,7 +197,8 @@
         "knowledge",
         "coord"
       ],
-      "body": "归档巡检合并前后各记一次 8091 /healthz 的 entries；\nentries 增加 → 属性置已归档并报告 `entries 前→后`；\n未增加 → 评论「入库未生效」并 @Mika 附 /healthz 原文；24h 仍未增加再升级一次。\n只有 entries 增长且 freshness=fresh 才算闭环。"
+      "body": "归档巡检合并前后各记一次 8091 /healthz 的 entries；\nentries 增加 → 属性置已归档并报告 `entries 前→后`；\n未增加 → 评论「入库未生效」并 @Mika 附 /healthz 原文；24h 仍未增加再升级一次。\n只有 entries 增长且 freshness=fresh 才算闭环。",
+      "layer": "l3"
     },
     {
       "id": "promotion_ingest",
@@ -192,13 +209,15 @@
         "curator",
         "coord"
       ],
-      "body": "唯一入口 `tools/ingest_approved.py`；禁止使用 `promote-approved-receipt.py`（其参数 kb.py 从未实现）。\n条目 id 必须是 `kb-<type>-<sha256 前 12 位>`，type ∈ {knowledge, method, run, bug}；候选 type=policy 一律映射为 knowledge。\n条目必须带 entry.v2 完整字段，尤其 `status=active`；缺 status 的条目会计入 entries 总数、healthz 看着正常，但搜索永远 0 命中。\n候选重复登记时以 jsonl 最后一行判定批准状态（last wins）。\n入库三步：写条目 → `git merge --ff-only` 到 main → push；随后让 `sync.sh` 自己把镜像拉上去，再触发 /v1/sync。\n禁止先手工 fast-forward 镜像再 sync（source_commit 未变 → changed=false → 不 reload）。\n`config/token` 必须是单行裸 token；多行带注释会让 `tr -d '\\n'` 拼出无效串，恒定 401。\n验证三件套缺一不可：/healthz entries 增长且 freshness=fresh；/v1/entries/<id> 返回 200；/v1/search 能命中该 id。只查 healthz 属于假验证。\n未获人工批准（用户或 Mika）的候选一律不得入库。"
+      "body": "唯一入口 `tools/ingest_approved.py`；禁止使用 `promote-approved-receipt.py`（其参数 kb.py 从未实现）。\n条目 id 必须是 `kb-<type>-<sha256 前 12 位>`，type ∈ {knowledge, method, run, bug}；候选 type=policy 一律映射为 knowledge。\n条目必须带 entry.v2 完整字段，尤其 `status=active`；缺 status 的条目会计入 entries 总数、healthz 看着正常，但搜索永远 0 命中。\n候选重复登记时以 jsonl 最后一行判定批准状态（last wins）。\n入库三步：写条目 → `git merge --ff-only` 到 main → push；随后让 `sync.sh` 自己把镜像拉上去，再触发 /v1/sync。\n禁止先手工 fast-forward 镜像再 sync（source_commit 未变 → changed=false → 不 reload）。\n`config/token` 必须是单行裸 token；多行带注释会让 `tr -d '\\n'` 拼出无效串，恒定 401。\n验证三件套缺一不可：/healthz entries 增长且 freshness=fresh；/v1/entries/<id> 返回 200；/v1/search 能命中该 id。只查 healthz 属于假验证。\n未获人工批准（用户或 Mika）的候选一律不得入库。",
+      "layer": "l3"
     },
     {
       "id": "storage_layout",
       "title": "8090 存储布局契约（运维域/全角色）",
       "scope": "common",
-      "body": "8090 evidence 只接受 {node}/{task}/{run}/<01-task|02-plan|03-scripts|04-artifacts>/{file} 四段结构。\n服务端负责校验：非标准路径应记录并标记（观察期）或拒绝（严格期）；\n上传方负责按结构写入；提炼方负责把不合规目录列出来；三方共同保证布局一致。\n例外（需显式白名单）：lstest-patch（profile 补丁）、canary 任务的历史目录。\n路径第 2 段固定 noahsark（归属批次），第 3 段才是机器名；把机器名放第 2 段会被判 node_mismatch。\n上传前用 POST /storage/v1/preflight 自检；服务端 403 node_mismatch 会返回 suggested_path。\n单文件上限 2GiB；超过须精简后上传，并写 receipts 回执留痕。"
+      "body": "8090 evidence 只接受 {node}/{task}/{run}/<01-task|02-plan|03-scripts|04-artifacts>/{file} 四段结构。\n服务端负责校验：非标准路径应记录并标记（观察期）或拒绝（严格期）；\n上传方负责按结构写入；提炼方负责把不合规目录列出来；三方共同保证布局一致。\n例外（需显式白名单）：lstest-patch（profile 补丁）、canary 任务的历史目录。\n路径第 2 段固定 noahsark（归属批次），第 3 段才是机器名；把机器名放第 2 段会被判 node_mismatch。\n上传前用 POST /storage/v1/preflight 自检；服务端 403 node_mismatch 会返回 suggested_path。\n单文件上限 2GiB；超过须精简后上传，并写 receipts 回执留痕。",
+      "layer": "l3"
     },
     {
       "id": "issue_projection",
@@ -209,13 +228,22 @@
         "curator",
         "coord"
       ],
-      "body": "登记候选与建 Issue 必须**同一步完成**，不允许“先登记、后补单”。\nIssue 正文必须包含：candidate_id、candidate_sha256、type、价值分、标题、判据（claim 全文）、scope、来源（issue/run/agent/node）、证据列表（uri + bytes + sha256）、查重对比、批准方式。\n建单时必须**指派审批人**（用户或 Mika），未指派视为提交失败。\n正文少于 400 字视为提交失败，质检按 S1 打回。\n证据 URI 必须可回读：`ark://evidence/noahsark/{node}/{task}/{run}/<01-task|02-plan|03-scripts|04-artifacts>/{file}`或同布局的 8090 URL；不可回读的证据不得写入候选。\n状态投影只由 `tools/sync_issue_state_v2.py` 做只读对账（标题标签/属性/状态），**它不创建 Issue、不补正文**；缺单或正文过短一律报错交回编修。\n禁止用脚本批量补建 Issue 或补正文来掩盖提炼环节的缺失。\n"
+      "body": "登记候选与建 Issue 必须**同一步完成**，不允许“先登记、后补单”。\nIssue 正文必须包含：candidate_id、candidate_sha256、type、价值分、标题、判据（claim 全文）、scope、来源（issue/run/agent/node）、证据列表（uri + bytes + sha256）、查重对比、批准方式。\n建单时必须**指派审批人**（用户或 Mika），未指派视为提交失败。\n正文少于 400 字视为提交失败，质检按 S1 打回。\n证据 URI 必须可回读：`ark://evidence/noahsark/{node}/{task}/{run}/<01-task|02-plan|03-scripts|04-artifacts>/{file}`或同布局的 8090 URL；不可回读的证据不得写入候选。\n状态投影只由 `tools/sync_issue_state_v2.py` 做只读对账（标题标签/属性/状态），**它不创建 Issue、不补正文**；缺单或正文过短一律报错交回编修。\n禁止用脚本批量补建 Issue 或补正文来掩盖提炼环节的缺失。\n",
+      "layer": "l3"
     },
     {
       "id": "service_endpoints",
       "title": "服务端点解析（通用）",
       "scope": "common",
-      "body": "服务地址以智能体指令中的「服务地址」块为准（区分物理机 / 同宿主虚拟机 / 服务本机），运行时不要自己猜地址，也不要盲试 127.0.0.1（服务所在节点本身除外）。\n连通判据：GET <storage>/health 返回 200；GET <knowledge>/healthz 返回 status=ok。\n地址需要变更时由平台统一更新智能体指令，不在任务里临时改。"
+      "body": "服务地址以智能体指令中的「服务地址」块为准（区分物理机 / 同宿主虚拟机 / 服务本机），运行时不要自己猜地址，也不要盲试 127.0.0.1（服务所在节点本身除外）。\n连通判据：GET {storage}/health 返回 200；GET {knowledge}/healthz 返回 status=ok。\n地址需要变更时由平台统一更新智能体指令，不在任务里临时改。",
+      "layer": "l3"
+    },
+    {
+      "id": "system_version",
+      "title": "当前体系版本（平台维护）",
+      "scope": "common",
+      "layer": "l3",
+      "body": "当前体系版本（平台随发布更新；以线上 noahsark/index.json 的 version 为准，线上更高则按更高版本执行）：\n- index：2.8.16\n- ark-kb：0ff9e5dbfb51\n- ark-node：17424ce\n- 规则集：见本文件 ruleset 标记\n判断是否有新版本：GET noahsark/index.json，比较 version 字段；不同则以线上为准。"
     }
   ]
 }
