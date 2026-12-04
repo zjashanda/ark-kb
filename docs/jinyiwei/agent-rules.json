@@ -1,7 +1,7 @@
 {
   "schema": "ark.agent-rules.v2",
-  "version": "2026-12-01.11",
-  "note": "分层规则集：scope=common 给所有角色；scope=domain 按 domain 分域下发；scope=role 只给指定角色。同步只替换 ARK_RULES 区块，ARK_LOCAL 与其余文本严禁改动。",
+  "version": "2026-12-02.3",
+  "note": "2026-12-02.3：issue_projection 增补——建单必须指派审批人；证据 URI 必须可回读；入库侧记录 evidence_check，不再默认 verified=true。",
   "domains": {
     "exec": [
       "锦衣卫"
@@ -184,10 +184,32 @@
       "body": "归档巡检合并前后各记一次 8091 /healthz 的 entries；\nentries 增加 → 属性置已归档并报告 `entries 前→后`；\n未增加 → 评论「入库未生效」并 @Mika 附 /healthz 原文；24h 仍未增加再升级一次。\n只有 entries 增长且 freshness=fresh 才算闭环。"
     },
     {
+      "id": "promotion_ingest",
+      "title": "入库执行（知识域）",
+      "scope": "domain",
+      "domains": [
+        "knowledge",
+        "curator",
+        "coord"
+      ],
+      "body": "唯一入口 `tools/ingest_approved.py`；禁止使用 `promote-approved-receipt.py`（其参数 kb.py 从未实现）。\n条目 id 必须是 `kb-<type>-<sha256 前 12 位>`，type ∈ {knowledge, method, run, bug}；候选 type=policy 一律映射为 knowledge。\n条目必须带 entry.v2 完整字段，尤其 `status=active`；缺 status 的条目会计入 entries 总数、healthz 看着正常，但搜索永远 0 命中。\n候选重复登记时以 jsonl 最后一行判定批准状态（last wins）。\n入库三步：写条目 → `git merge --ff-only` 到 main → push；随后让 `sync.sh` 自己把镜像拉上去，再触发 /v1/sync。\n禁止先手工 fast-forward 镜像再 sync（source_commit 未变 → changed=false → 不 reload）。\n`config/token` 必须是单行裸 token；多行带注释会让 `tr -d '\\n'` 拼出无效串，恒定 401。\n验证三件套缺一不可：/healthz entries 增长且 freshness=fresh；/v1/entries/<id> 返回 200；/v1/search 能命中该 id。只查 healthz 属于假验证。\n未获人工批准（用户或 Mika）的候选一律不得入库。"
+    },
+    {
       "id": "storage_layout",
       "title": "8090 存储布局契约（运维域/全角色）",
       "scope": "common",
       "body": "8090 evidence 只接受 <node>/<task>/<run>/<01-task|02-plan|03-scripts|04-artifacts>/<file> 四段结构。\n服务端负责校验：非标准路径应记录并标记（观察期）或拒绝（严格期）；\n上传方负责按结构写入；提炼方负责把不合规目录列出来；三方共同保证布局一致。\n例外（需显式白名单）：lstest-patch（profile 补丁）、canary 任务的历史目录。"
+    },
+    {
+      "id": "issue_projection",
+      "title": "Issue 与候选同源（知识域）",
+      "scope": "domain",
+      "domains": [
+        "knowledge",
+        "curator",
+        "coord"
+      ],
+      "body": "登记候选与建 Issue 必须**同一步完成**，不允许“先登记、后补单”。\nIssue 正文必须包含：candidate_id、candidate_sha256、type、价值分、标题、判据（claim 全文）、scope、来源（issue/run/agent/node）、证据列表（uri + bytes + sha256）、查重对比、批准方式。\n建单时必须**指派审批人**（用户或 Mika），未指派视为提交失败。\n正文少于 400 字视为提交失败，质检按 S1 打回。\n证据 URI 必须可回读：`ark://evidence/noahsark/<node>/<task>/<run>/<01-task|02-plan|03-scripts|04-artifacts>/<file>`或同布局的 8090 URL；不可回读的证据不得写入候选。\n状态投影只由 `tools/sync_issue_state_v2.py` 做只读对账（标题标签/属性/状态），**它不创建 Issue、不补正文**；缺单或正文过短一律报错交回编修。\n禁止用脚本批量补建 Issue 或补正文来掩盖提炼环节的缺失。\n"
     }
   ]
 }
