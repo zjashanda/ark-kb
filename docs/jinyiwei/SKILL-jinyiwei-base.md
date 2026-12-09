@@ -479,3 +479,24 @@ python -m lstest.scripts.longrun start --name ota --work-dir work --infinite --d
    - **8090 四类上传**：`01-task` / `02-plan` / `03-scripts` / `04-artifacts`（04 抽取：异常前后 50 行、正常头尾 20 行、必留 tool.log+summary+manifest）；
    - **提取以 plan_item 为主键**，正常用例必须沉淀；候选含 claim+evidence+scope+价值分+去重，状态 `READY_FOR_MIKA`；
    - 每 5 轮自报；一次任务执行 = 一个结果目录，重启复用不新建。
+
+## 知识包上传主链（替代旧 objects/batches 入口）
+
+新建知识或补传证据时，必须走 `knowledge-groups`，一次上传一个不可变 batch，最终封存完整 snapshot：
+
+```text
+resolve group
+  -> read current snapshot
+  -> HEAD blobs / PUT only missing
+  -> POST group batches (changes + execution_context)
+  -> POST /storage/v1/batches/{batch_id}/seal
+  -> verify snapshot_id + snapshot_sha256 + coverage
+```
+
+- 回执至少包含：`group_id`、`batch_id`、`trace_id`、`snapshot_id`、`snapshot_sha256`、file_count、total_bytes、add/replace/reuse、`state=SEALED`。
+- `trace_id` 可省略并由 8090 生成 `trc-<32 hex>`；如自行提交，必须匹配 `^trc-[0-9a-f]{16,64}$`，禁止使用 `trace-*`、任务号或自由文本。
+- 同一任务后续只补少量文件时，仍写入同一 group，并以 `base_snapshot_id=当前 snapshot` 提交；不得另开一个孤立 group。
+- `execution-evidence` 必须有 task/run/node、checks 和 log_sample；`document/plan/reference/skill` 允许没有设备执行证据，但仍必须有文件本体 bytes/SHA 和来源说明。
+- 缺失字段统一 `NA-*`（见 `contracts/naming/absence-registry.json`），禁止 `null` / 空串 / `unknown` / `未归属`。
+- 上传完成只回报 `SEALED / 等待提炼`；不得回报已提炼、已审核或已入库，除非 8091 trace 明确出现对应状态。
+- 8091 intake 消费失败会保留重试和死信；若回执显示 `legacy_no_snapshot`，说明调用方仍在走旧 batch 路径，必须改用 knowledge-group 重传。
