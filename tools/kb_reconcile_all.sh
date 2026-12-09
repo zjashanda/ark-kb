@@ -1,15 +1,17 @@
 #!/bin/sh
-# 知识链路全量对账：以事实为准，把状态投影到 Issue
-# 顺序：修复镜像 -> 批量入库 -> 同步 -> 候选对账 -> 去重 -> Issue 投影
-# 退出码：0 正常；1 有失败
-SVC=/home/zhsh/workspace/services/noahsark-knowledge
-SVC2=/home/zhsh/workspace/services/noahsark-knowledge-service
-MIRROR=$SVC2/work/ark-kb
-WORK=$SVC/work/ark-kb
-CANDS=$SVC/data/candidates.jsonl
+# Canonical approved-candidate reconciliation entrypoint.
+# Facts: candidates.jsonl -> ingest worktree -> origin/main -> 8091 mirror -> state files.
+set -eu
+
+TOOLS=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+DATA_HOME=${NOAHSARK_KNOWLEDGE_HOME:-/home/zhsh/workspace/services/noahsark-knowledge}
+MIRROR=${NOAHSARK_KB_MIRROR:-/home/zhsh/workspace/services/noahsark-knowledge-service/work/ark-kb}
+WORK=${NOAHSARK_KB_WORK:-$DATA_HOME/work/ark-kb}
+CANDS=${NOAHSARK_KB_CANDIDATES:-$DATA_HOME/data/candidates.jsonl}
+SYNC=${NOAHSARK_KB_SYNC_SCRIPT:-/home/bszheng/ark-servers/services/knowledge-8091/tools/sync.sh}
 export PYTHONIOENCODING=utf-8
 
-LOCK=/tmp/noahsark-kb-ingest.lock
+LOCK=${NOAHSARK_KB_INGEST_LOCK:-/tmp/noahsark-kb-ingest.lock}
 exec 9>"$LOCK"
 if ! flock -n 9; then
   echo "another reconcile is running; skip"
@@ -19,29 +21,40 @@ fi
 RC=0
 
 echo "=== 1) repair mirror ==="
-python3 "$SVC/tools/repair_mirror.py" --mirror "$MIRROR" --work "$WORK" --apply || RC=1
+python3 "$TOOLS/repair_mirror.py" --mirror "$MIRROR" --work "$WORK" --apply || RC=1
 
 echo "=== 2) batch ingest ==="
-python3 "$SVC/tools/ingest_approved_batch.py" --candidates "$CANDS" --kb-root "$WORK" || RC=1
+python3 "$TOOLS/ingest_approved_batch.py" --candidates "$CANDS" --kb-root "$WORK" || RC=1
 
-echo "=== 3) sync (retry 3x) ==="
-i=1; OK=0
+echo "=== 3) sync 8091 mirror ==="
+i=1
+OK=0
 while [ $i -le 3 ]; do
-  OUT=$(sh "$SVC2/tools/sync.sh" 2>&1 | tail -1)
+  if [ ! -r "$SYNC" ]; then
+    echo "  sync entrypoint missing: $SYNC" >&2
+    break
+  fi
+  OUT=$(sh "$SYNC" 2>&1 | tail -1)
   echo "  attempt $i: $OUT"
-  case "$OUT" in *'"ok": true'*) OK=1; break ;; esac
-  sleep 5; i=$((i+1))
+  case "$OUT" in
+    *'"ok": true'*)
+      OK=1
+      break
+      ;;
+  esac
+  sleep 5
+  i=$((i+1))
 done
 [ $OK -eq 1 ] || RC=1
 
 echo "=== 4) reconcile candidate states ==="
-python3 "$SVC/tools/reconcile_candidates.py" --candidates "$CANDS" --apply || RC=1
+python3 "$TOOLS/reconcile_candidates.py" --candidates "$CANDS" --apply || RC=1
 
 echo "=== 5) dedupe candidates ==="
-python3 "$SVC/tools/dedupe_candidates.py" --candidates "$CANDS" --apply || RC=1
+python3 "$TOOLS/dedupe_candidates.py" --candidates "$CANDS" --apply || RC=1
 
-echo "=== 6) project state to issues ==="
-python3 "$SVC/tools/project_candidate_state.py" --candidates "$CANDS" --apply || RC=1
-
+# Issue projection is intentionally not part of this write path. The read-only
+# sync_issue_state_v2.py / audit_knowledge_project.py tools report orphans to
+# the editor and health owner without silently creating or rewriting Issues.
 echo "rc=$RC"
 exit $RC

@@ -4,6 +4,7 @@
 """
 
 import json
+import os
 import re
 import subprocess
 import urllib.error
@@ -13,9 +14,19 @@ from pathlib import Path
 
 WS = "66f56c0f-69cd-43ef-b7c6-c582889dd600"
 PROJECT = "4fc47d41-dade-429d-b55a-c7b4798d56f4"
-BASE = "http://127.0.0.1:8091"
-SVC = Path("/home/zhsh/workspace/services/noahsark-knowledge")
-MIRROR = Path("/home/zhsh/workspace/services/noahsark-knowledge-service/work/ark-kb")
+BASE = os.environ.get("NOAHSARK_KB_URL", "http://127.0.0.1:8091")
+SVC = Path(os.environ.get(
+    "NOAHSARK_KNOWLEDGE_HOME",
+    "/home/zhsh/workspace/services/noahsark-knowledge",
+))
+MIRROR = Path(os.environ.get(
+    "NOAHSARK_KB_MIRROR",
+    "/home/zhsh/workspace/services/noahsark-knowledge-service/work/ark-kb",
+))
+CANDIDATES = Path(os.environ.get(
+    "NOAHSARK_KB_CANDIDATES",
+    str(SVC / "data/candidates.jsonl"),
+))
 TYPES = {"knowledge", "method", "run", "bug"}
 HEX = re.compile(r"^\s*\[([^\]]+)\]\s*([0-9a-f]{8})\b")
 ENTRY_ID = re.compile(r"^kb-(knowledge|method|run|bug)-[0-9a-f]{12}$")
@@ -45,7 +56,7 @@ def cli(*a):
 def main():
     cands = {}
     dup_rows = 0
-    for line in (SVC / "data/candidates.jsonl").open(encoding="utf-8"):
+    for line in CANDIDATES.open(encoding="utf-8"):
         if line.strip():
             r = json.loads(line)
             if r.get("candidate_id") in cands:

@@ -153,9 +153,9 @@ curl -s "http://127.0.0.1:8091/v1/search?q=<标题关键词>"
 
 | timer | 频率 | 动作 |
 |---|---|---|
-| `noahsark-kb-ingest.timer` | 每 15 分钟 | repair_mirror → 批量入库 → sync → reconcile → dedupe |
+| `noahsark-kb-ingest.timer` | 每 1 分钟 | repair_mirror → 批量入库 → sync → reconcile → dedupe；Issue 只读审计独立执行 |
 | `noahsark-kb-health.timer` | 每小时 | 对账 → 看板 → E2E → 去重检查；异常或每日首报写回 NOAH-461 |
-| `noahsark-knowledge-sync.timer` | 每 15 分钟 | 镜像 fast-forward + 重建索引 |
+| 8091 内部同步线程 | 每 900 秒 | 镜像 fast-forward + 重建索引；入库后可调用 `ark-servers/services/knowledge-8091/tools/sync.sh` 立即触发一次 |
 
 ### 闭环定义
 

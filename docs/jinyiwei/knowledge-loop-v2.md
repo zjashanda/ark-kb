@@ -11,7 +11,7 @@
 | L1 提炼 | `ledger.jsonl` + `lists/<ts>.json` | 编修台账 | 编修 |
 | L2 候选 | `data/candidates.jsonl` | 该文件（state + entry_id） | 编修登记 / 对账工具 |
 | L3 知识 | `entries/*/*.jsonl` → 8091 索引 | **ark-kb main** | `ingest_approved.py` |
-| L4 展示 | 平台 Issue | **投影，不是事实** | `project_candidate_state.py` |
+| L4 展示 | 平台 Issue | **投影，不是事实** | `sync_issue_state_v2.py`（只读）/ 人工补建 |
 
 **红线**：任何判断「是否完成」只看 L3（`/v1/entries` 200）。Issue 状态再好看也不算数。
 
@@ -46,7 +46,7 @@ bash tools/kb_reconcile_all.sh
 3. `sync.sh` —— 镜像 ff + 重建索引（3 次重试）
 4. `reconcile_candidates.py` —— 条目存在 → 候选置 ACTIVE
 5. `dedupe_candidates.py` —— 重复登记归并（写前备份）
-6. `project_candidate_state.py` —— 候选事实 → Issue（含缺 Issue 补建）
+6. `sync_issue_state_v2.py` —— 只读核对 Issue；缺 Issue 只报给编修，不在入库主链自动补建
 
 调度：`noahsark-kb-ingest.timer` 每 **1 分钟**。
 
