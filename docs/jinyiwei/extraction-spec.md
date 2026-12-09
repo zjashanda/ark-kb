@@ -5,15 +5,20 @@
 
 ## 一、上传（锦衣卫）
 
-- **全量上传，不裁剪不压缩**：`01-task / 02-plan / 03-scripts / 04-artifacts`（含 `serial_logs/` 原始串口日志）。
-- 单元 = `<node>/<task>/<run>/`，run 目录唯一，天然不覆盖。
-- **差分**：先 `list` 该 run 前缀拿到已有 key，只传本地有、远端无的；同 key 同 sha 跳过；不同 sha 不覆盖（新版进新 run）。
-- 回执：`新增 n / 跳过 k / 失败 f`，并把每个文件的 path+sha+状态写进 `manifest.upload.json`，落在该 run 目录。服务端提供查询接口，用于确认"哪些已传"。
+- 新主链：`resolve knowledge-group → 读取 current snapshot → 只补缺失 blob → 创建一个 batch → seal 完整 snapshot`。
+- 知识包身份：`workspace | task/run 或 subject | topic | node_scope`；默认按节点隔离，跨节点共享必须显式 `SHARED`。
+- 一次上传 = 一个不可变 batch；同一任务后续补传仍进同一 group，并以当前 `snapshot_id` 作为 base。不得把补传拆成孤立 group。
+- 文件按 SHA-256 去重；同 path 同 SHA 为 `reuse`，同 path 不同 SHA 为 `replace`，新 path 为 `add`。Seal 时服务端复核所有 blob 的 bytes/SHA。
+- 回执必须包含：`group_id / batch_id / trace_id / snapshot_id / snapshot_sha256 / file_count / total_bytes / add|replace|reuse / state`。
 - 触发：每任务收尾自动一次；每日 21:00 兜底；可经 Mika/智能体手动触发。
+- 旧 `/storage/v1/objects` 与旧 batch 只作历史兼容；旧 batch 不会自动生成 snapshot，8091 会标 `legacy_no_snapshot`，不能进入正式提炼。
 
 ## 二、提炼（翰林院·编修，linux003）
 
-- **本地直读** `/srv/storage/ark/artifacts/ark-storage/evidence/noahsark/<node>/<task>/<run>/`，不下载、不复制。
+- **输入是完整 snapshot**：读 `knowledge-groups/<workspace>/<subject>/<group_id>/revisions/snap-*.json`，不是只看最新 batch 的少量补传文件。
+- **本地直读 blob CAS**：`blobs/<workspace>/sha256/<ab>/<cd>/<sha256>`；不下载、不复制、不改写。
+- **自动入队**：8091 intake consumer 消费 8090 `intake-outbox.jsonl`，按 `group_id + snapshot_id` 幂等创建 `QUEUED` job；重复事件不重复建 job。
+- 旧路径 `/srv/storage/ark/artifacts/ark-storage/evidence/noahsark/<node>/<task>/<run>/` 只用于历史证据；新知识包以 snapshot 为准。
 - **清单快照**：扫目录 + 比对台账，生成本轮清单 `lists/<ts>.json`；清单即本轮边界，之后新上传留到下一份。
 - **不漏**：每个 run 输出覆盖率报告（`total_lines / matched_by_tag / unmatched`），unmatched 逐条判定。
 - **交叉验证**：`tool.log` 每个判定值必须在原始串口日志找到对应行；对不上则记"证据不足"，不进候选。

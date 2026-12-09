@@ -20,6 +20,28 @@ from pathlib import Path
 
 STATE_RANK = {"ACTIVE": 6, "INDEXING": 5, "COMMITTED": 5, "MIKA_APPROVED": 4, "APPROVED": 4, "READY_FOR_MIKA": 2}
 
+# A later append-only revision often carries a link that the first draft lacks
+# (review_request_id is written by link_review).  Dedupe must preserve those
+# facts instead of letting the first row win by tie-break order.
+MISSING_FILL_KEYS = (
+    "review_request_id",
+    "promotion_id",
+    "entry_id",
+    "batch_id",
+    "group_id",
+    "snapshot_id",
+    "snapshot_sha256",
+    "trace_id",
+    "source_kind",
+    "asset_id",
+    "asset_version_id",
+    "basis_batch_ids",
+    "used_file_refs",
+    "candidate_key",
+    "candidate_revision",
+    "curator",
+)
+
 
 def rank(row):
     decisions = row.get("decisions") or []
@@ -48,6 +70,20 @@ def merge_packet(survivor, others):
             if k not in packet or packet[k] in (None, "", [], {}):
                 packet[k] = v
     return packet
+
+
+def merge_missing(survivor, others):
+    """Keep the strongest row, but never drop links held by a later revision."""
+    item = dict(survivor)
+    for key in MISSING_FILL_KEYS:
+        if item.get(key) not in (None, "", [], {}):
+            continue
+        for other in others:
+            value = other.get(key)
+            if value not in (None, "", [], {}):
+                item[key] = value
+                break
+    return item
 
 
 def main():
@@ -79,7 +115,7 @@ def main():
         survivor = max(group, key=rank)
         if len(group) > 1:
             changed += 1
-        item = dict(survivor)
+        item = merge_missing(survivor, [g for g in group if g is not survivor])
         item["decisions"] = merge_decisions(group)
         item["packet"] = merge_packet(survivor, [g for g in group if g is not survivor])
         created = [g.get("created_at") for g in group if g.get("created_at")]
