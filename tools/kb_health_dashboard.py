@@ -1,7 +1,7 @@
 """知识链路单页健康看板。
 
 输出一屏可读的现状，用于替代「靠人想起来去查」。
-覆盖：候选/待审/已批未入库/entries/commit/freshness/timer 状态/最近同步。
+覆盖：候选/待审/已批未入库/entries/commit/freshness/最近同步。
 
 退出码：0 正常；1 有异常项（degraded / 失败 / 已批未入库）。
 """
@@ -121,10 +121,6 @@ def main():
         if code_e != 200:
             missing.append((eid, src.get("title") or ""))
 
-    timer_state = sh(["systemctl", "--user", "is-active", "noahsark-knowledge-sync.timer"])
-    timer_next = sh(["systemctl", "--user", "list-timers", "noahsark-knowledge-sync.timer", "--no-pager"])
-    timer_next_line = timer_next.splitlines()[1].strip() if len(timer_next.splitlines()) > 1 else "n/a"
-
     sync_state = {}
     if args.sync_state and args.sync_state.exists():
         try:
@@ -146,8 +142,8 @@ def main():
         anomalies.append(f"degraded={health.get('degraded')}")
     if missing:
         anomalies.append(f"已批准未入库 {len(missing)} 条")
-    if timer_state != "active":
-        anomalies.append(f"sync timer={timer_state or 'unknown'}")
+    if (sync_state.get("consecutive_failures") or 0) > 0:
+        anomalies.append(f"sync failures={sync_state.get('consecutive_failures')}")
     if dup:
         anomalies.append(f"候选重复行 {dup} 行")
 
@@ -172,7 +168,7 @@ def main():
             "pulls": sync_state.get("pulls"),
             "mirror_head": head,
         },
-        "timer": {"state": timer_state, "next": timer_next_line},
+        "timer": {"mode": "service-internal", "state": "not-applicable"},
         "anomalies": anomalies,
     }
 
@@ -200,7 +196,7 @@ def main():
     print(f"          commit={str(health.get('commit'))[:12]}  mirror={head}")
     print(f"          freshness={health.get('freshness')}  degraded={health.get('degraded')}")
     print(f"sync      最近成功={sync_state.get('last_success_at')}  连续失败={sync_state.get('consecutive_failures')}  pulls={sync_state.get('pulls')}")
-    print(f"timer     {timer_state or 'unknown'}   下一次: {timer_next_line}")
+    print("timer     service-internal（sync.interval_seconds）")
     print("-" * 62)
     print("结论      " + ("OK" if not anomalies else "异常: " + "; ".join(anomalies)))
     return 0 if not anomalies else 1
