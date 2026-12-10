@@ -18,11 +18,47 @@ ENTRY_ID = re.compile(r"^kb-(knowledge|method|run|bug)-[0-9a-f]{12}$")
 TYPES = {"knowledge", "method", "run", "bug"}
 
 
+def git_result(root: Path, *args):
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+
+
 def git(root: Path, *args, check=True):
-    r = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+    r = git_result(root, *args)
     if check and r.returncode != 0:
         raise SystemExit(f"git {' '.join(args)} failed: {(r.stderr or r.stdout)[:300]}")
     return (r.stdout or "").strip()
+
+
+def sync_main(root: Path) -> None:
+    fetched = git_result(root, "fetch", "--quiet", "origin", "main")
+    if fetched.returncode != 0:
+        raise SystemExit(f"git fetch origin main failed: {(fetched.stderr or fetched.stdout)[:300]}")
+    local = git(root, "rev-parse", "main")
+    remote = git(root, "rev-parse", "origin/main")
+    if local == remote:
+        return
+    git(root, "checkout", "--quiet", "main")
+    if git_result(root, "merge-base", "--is-ancestor", "main", "origin/main").returncode == 0:
+        git(root, "merge", "--ff-only", "origin/main")
+        print("fast-forwarded main to origin/main")
+        return
+    rebased = git_result(root, "rebase", "origin/main")
+    if rebased.returncode != 0:
+        git_result(root, "rebase", "--abort")
+        raise SystemExit(f"git rebase origin/main failed: {(rebased.stderr or rebased.stdout)[:300]}")
+    print("rebased local main onto origin/main")
+
+
+def push_with_retry(root: Path, ref: str) -> None:
+    last = None
+    for attempt in range(1, 4):
+        result = git_result(root, "push", "--quiet", "origin", ref)
+        if result.returncode == 0:
+            return
+        last = (result.stderr or result.stdout or "").strip()
+        if attempt < 3 and ref == "main":
+            sync_main(root)
+    raise SystemExit(f"git push origin {ref} failed after 3 attempts: {last[:300]}")
 
 
 def load_candidate(path: Path, cid: str) -> dict:
@@ -158,6 +194,7 @@ def main() -> int:
         print(json.dumps(entry, ensure_ascii=False)[:500])
         return 0
 
+    sync_main(args.kb_root)
     branch = args.branch or f"ingest/{cand['candidate_id']}"
     git(args.kb_root, "checkout", "--quiet", "main")
     git(args.kb_root, "checkout", "-B", branch)
@@ -196,7 +233,7 @@ def main() -> int:
         print("merged ff -> main")
     if args.push:
         ref = "main" if args.merge else branch
-        git(args.kb_root, "push", "--quiet", "origin", ref)
+        push_with_retry(args.kb_root, ref)
         print("pushed", ref)
         mark_active(args.candidates, cand["candidate_id"], entry["id"])
     return 0
