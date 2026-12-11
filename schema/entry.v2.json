@@ -89,6 +89,25 @@
       },
       "description": "8090/归档证据三件套（uri + bytes + sha256）。原始 evidence[] 保持不动，这里只加指针。"
     },
+    "provenance": {
+      "type": "object",
+      "description": "条目来源链：candidate/promotion/group/snapshot/trace 与完整 candidate scope。旧条目已带此字段，entry.v2 正式声明并允许扩展。",
+      "properties": {
+        "candidate_id": { "type": "string", "minLength": 1 },
+        "candidate_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "promotion_id": { "type": "string", "minLength": 1 },
+        "trace_id": { "type": "string", "minLength": 1 },
+        "group_id": { "type": "string", "minLength": 1 },
+        "snapshot_id": { "type": "string", "minLength": 1 },
+        "snapshot_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "review_request_id": { "type": "string" },
+        "batch_id": { "type": "string" },
+        "node": { "type": "string" },
+        "source": { "type": "string" },
+        "source_scope": { "type": "object" },
+        "promoted_at": { "type": "string", "format": "date-time" }
+      }
+    },
     "routing_note": { "type": "string", "description": "为什么归到这条 capability；给审核人看的一句话。" }
   },
   "additionalProperties": false,
