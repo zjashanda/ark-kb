@@ -52,7 +52,8 @@
         "policy",
         "profilepack",
         "template",
-        "asset"
+        "asset",
+        "NA-SOURCE-KIND-NOT-RECORDED"
       ]
     },
     "validation_status": {
