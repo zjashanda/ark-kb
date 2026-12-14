@@ -3,6 +3,8 @@
 > 覆盖：上传 → 提炼 → 质检 → 审批 → 入库 → 清理。
 > 角色：锦衣卫（上传）、翰林院·编修（提炼）、翰林院·bszT14（质检/合并）、Mika（审批）。
 
+> 2.9.18 起新 candidate 固定 `ark.knowledge-candidate.v3`，`scope` 为五键，必须带 `source_kind/validation_status/validation_refs`。审核批准 v3 candidate 必须提交 `validation_assessment`，否则 8091 返回 `422 validation_assessment_required`。`active` 只表示可检索，不表示已验证。
+
 ## 一、上传（锦衣卫）
 
 - 新主链：`resolve knowledge-group → 读取 current snapshot → 只补缺失 blob → 创建一个 batch → seal 完整 snapshot`。

@@ -1,0 +1,27 @@
+{
+  "schema": "ark.chip-aliases.v1",
+  "version": "1.0.0",
+  "updated_at": "2026-12-14",
+  "chips": {
+    "CSK6+ASR582X": {
+      "aliases": ["CSK6+WB01", "CSK6+ASR", "ASR582X", "CSK6"],
+      "display": "CSK6 + ASR582X",
+      "family": "csk6"
+    },
+    "CSK7+WS63/Hi3863": {
+      "aliases": ["CSK7+HISI", "CSK7+Hi3863", "Hi3863", "WS63", "CSK7"],
+      "display": "CSK7 + WS63/Hi3863",
+      "family": "csk7"
+    },
+    "MULTI-CHIP": {
+      "aliases": ["跨芯片", "通用芯片", "multi-chip"],
+      "display": "跨芯片通用",
+      "family": "multi"
+    },
+    "NA-CHIP-NOT-PROVIDED": {
+      "aliases": [],
+      "display": "芯片未提供",
+      "family": "absent"
+    }
+  }
+}

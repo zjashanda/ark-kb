@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjashanda/ark-kb/schema/candidate.v3.json",
+  "title": "ark.knowledge-candidate.v3",
+  "description": "编修产出的知识候选包 v3。candidate 只提案，不审批、不 promotion。",
+  "type": "object",
+  "required": [
+    "schema",
+    "type",
+    "title",
+    "claim",
+    "scope",
+    "source_kind",
+    "validation_status",
+    "validation_refs",
+    "provenance",
+    "evidence",
+    "value_score"
+  ],
+  "properties": {
+    "schema": { "const": "ark.knowledge-candidate.v3" },
+    "type": { "enum": ["knowledge", "method", "run", "bug", "policy", "compatibility", "negative_result"] },
+    "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+    "claim": { "type": "string", "minLength": 1 },
+    "scope": {
+      "type": "object",
+      "required": ["chip", "device", "project", "firmware", "platform"],
+      "properties": {
+        "chip": { "type": "string", "minLength": 1 },
+        "device": { "type": "string", "minLength": 1 },
+        "project": { "type": "string", "minLength": 1 },
+        "firmware": { "type": "string", "minLength": 1 },
+        "platform": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "source_kind": {
+      "enum": ["execution-evidence", "document", "plan", "skill", "reference", "dataset", "policy", "profilepack", "template", "asset"]
+    },
+    "validation_status": { "enum": ["not_verified", "partially_verified", "verified", "failed"] },
+    "validation_refs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["validation_id", "kind", "status", "uri"],
+        "properties": {
+          "validation_id": { "type": "string", "minLength": 1 },
+          "kind": {
+            "enum": ["run", "test-report", "manual-check", "document-review", "field-observation"]
+          },
+          "status": { "enum": ["verified", "partial", "failed"] },
+          "uri": { "type": "string", "minLength": 1 }
+        },
+        "additionalProperties": true
+      }
+    },
+    "tags": { "type": "array", "items": { "type": "string" } },
+    "provenance": { "type": "object" },
+    "evidence": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["storage_uri", "bytes", "sha256"],
+        "properties": {
+          "storage_uri": { "type": "string", "minLength": 1 },
+          "bytes": { "type": "integer", "minimum": 1 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "verified": { "type": "boolean" }
+        },
+        "additionalProperties": true
+      }
+    },
+    "value_score": { "type": "integer", "minimum": 0, "maximum": 16 },
+    "duplicate_comparison": { "type": "object" },
+    "source_skill": { "type": "string" },
+    "skill_ref": { "type": "string" },
+    "skill_version": { "type": "string" },
+    "module": { "type": "string" },
+    "scope_level": { "type": "string" },
+    "scope_key": { "type": "string" },
+    "routing_note": { "type": "string" },
+    "trace_id": { "type": "string" },
+    "batch_id": { "type": "string" },
+    "group_id": { "type": "string" },
+    "snapshot_id": { "type": "string" },
+    "snapshot_sha256": { "type": "string" },
+    "basis_batch_ids": { "type": "array", "items": { "type": "string" } },
+    "used_file_refs": { "type": "array", "items": { "type": "string" } }
+  },
+  "additionalProperties": true
+}

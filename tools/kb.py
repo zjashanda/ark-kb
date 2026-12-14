@@ -37,6 +37,12 @@ except ImportError:  # pragma: no cover - 仅在非常规导入路径下触发
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import secret_scan
 
+try:  # canonical 读取层与 schema 校验共用一个源码目录
+    import knowledge_canonical
+except ImportError:  # pragma: no cover - 仅在非常规导入路径下触发
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import knowledge_canonical
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ENTRY_TYPES = ("knowledge", "method", "run", "bug")
 STATUSES = ("pending", "active", "stale", "superseded")
@@ -1083,7 +1089,20 @@ def query_score(entry: dict, query: dict, registry: dict[str, dict] | None) -> i
     return score
 
 
-def summarize_entry(entry: dict, score: int) -> dict:
+def canonicalize_entry(entry: dict, root: Path | None = None,
+                       enrichment: dict | None = None) -> dict:
+    aliases = knowledge_canonical.load_chip_aliases(root) if root else None
+    return knowledge_canonical.canonicalize_entry(
+        entry, enrichment=enrichment, aliases=aliases)
+
+
+def filter_entry(entry: dict, query: dict, aliases: dict[str, str] | None = None) -> bool:
+    return knowledge_canonical.filter_entry(entry, query, aliases=aliases)
+
+
+def summarize_entry(entry: dict, score: int, root: Path | None = None,
+                    enrichment: dict | None = None) -> dict:
+    canonical = canonicalize_entry(entry, root=root, enrichment=enrichment)
     evidence = []
     for item in entry.get("evidence", []):
         row = {"kind": item.get("kind"), "ref": item.get("ref")}
@@ -1092,30 +1111,49 @@ def summarize_entry(entry: dict, score: int) -> dict:
         if "verified" in item:
             row["verified"] = item["verified"]
         evidence.append(row)
-    claim = entry.get("claim", "")
+    claim = canonical.get("claim", "")
     return {
-        "id": entry["id"],
-        "type": entry["type"],
-        "scope": entry.get("scope"),
-        "title": entry.get("title"),
+        "canonical_schema": canonical.get("canonical_schema"),
+        "entry_schema": canonical.get("entry_schema"),
+        "id": canonical["id"],
+        "type": canonical["type"],
+        "scope": canonical.get("scope"),
+        "title": canonical.get("title"),
         "claim": claim if len(claim) <= 200 else claim[:197] + "…",
-        "confidence": entry.get("confidence"),
-        "status": entry.get("status"),
-        "source_skill": entry.get("source_skill"),
-        "hits": entry.get("hits", 0),
+        "source_kind": canonical.get("source_kind"),
+        "validation_status": canonical.get("validation_status"),
+        "validation_refs": canonical.get("validation_refs") or [],
+        "validations": canonical.get("validations") or [],
+        "tags": canonical.get("tags") or [],
+        "attachments": canonical.get("attachments") or [],
+        "confidence": canonical.get("confidence"),
+        "status": canonical.get("status"),
+        "source_skill": canonical.get("source_skill"),
+        "legacy_format": bool(canonical.get("legacy_format")),
+        "legacy_reason": canonical.get("legacy_reason") or "",
+        "canonical_error": canonical.get("canonical_error") or knowledge_canonical.NA_ERROR_NONE,
+        "hits": canonical.get("hits", 0),
         "score": score,
+        "ranking": knowledge_canonical.ranking_for(canonical, score),
         "evidence": evidence[:4],
         "evidence_total": len(evidence),
     }
 
 
 def run_query(entries: list[dict], query: dict, registry: dict[str, dict] | None, top: int,
-              entry_type: str | None = None, include_stale: bool = False):
-    """query 与 query-back 共用的检索管线：状态过滤、打分、排序、截断。"""
-    has_filter = any(query.values())
+              entry_type: str | None = None, include_stale: bool = False,
+              root: Path | None = None, enrichment: dict | None = None):
+    """query 与 query-back 共用的检索管线：状态过滤、facet、打分、排序、截断。
+
+    相关性只看 device/project/firmware/skill/capability；chip/source_kind/
+    validation_status/tag/legacy_format 是过滤条件，不参与相关性打分。
+    """
+    relevance_keys = ("device", "project", "firmware", "skill", "capability")
+    has_relevance = any(query.get(key) for key in relevance_keys)
     allowed_status = {"pending", "active"}
     if include_stale:
         allowed_status.update({"stale", "superseded"})
+    aliases = knowledge_canonical.load_chip_aliases(root) if root else None
 
     scored = []
     for entry in entries:
@@ -1123,23 +1161,24 @@ def run_query(entries: list[dict], query: dict, registry: dict[str, dict] | None
             continue
         if entry_type and entry.get("type") != entry_type:
             continue
-        score = query_score(entry, query, registry) if has_filter else 0
-        if has_filter and not score:
+        if not knowledge_canonical.filter_entry(entry, query, aliases=aliases):
+            continue
+        score = query_score(entry, query, registry) if has_relevance else 0
+        if has_relevance and not score:
             continue
         scored.append((score or 0, entry))
 
-    status_rank = {"active": 2, "pending": 1, "stale": 0, "superseded": -1}
-    scored.sort(
-        key=lambda pair: (
-            pair[0],
-            status_rank.get(pair[1].get("status"), 0),
-            pair[1].get("hits", 0),
-            pair[1].get("created", ""),
-        ),
-        reverse=True,
-    )
+    def sort_key(pair):
+        canonical = canonicalize_entry(pair[1], root=root, enrichment=enrichment)
+        return knowledge_canonical.sort_key(pair[0], canonical)
+
+    scored.sort(key=sort_key, reverse=True)
     selected = scored[: max(top, 1)]
-    return scored, selected, [summarize_entry(entry, score) for score, entry in selected]
+    hits = [
+        summarize_entry(entry, score, root=root, enrichment=enrichment)
+        for score, entry in selected
+    ]
+    return scored, selected, hits
 
 
 def cmd_query(args) -> int:
@@ -1152,9 +1191,20 @@ def cmd_query(args) -> int:
         "firmware": args.firmware,
         "skill": args.skill,
         "capability": args.capability,
+        "chip": args.chip,
+        "source_kind": args.source_kind,
+        "validation_status": args.validation_status,
+        "tag": args.tag,
+        "exact_chip": args.exact_chip,
+        "include_failed": args.include_failed,
+        "legacy_format": {"all": None, "legacy": True, "native": False}[args.legacy_format],
     }
 
-    scored, selected, hits = run_query(entries, query, registry, args.top, args.type, args.include_stale)
+    enrichment = knowledge_canonical.load_legacy_enrichment(root)
+    scored, selected, hits = run_query(
+        entries, query, registry, args.top, args.type, args.include_stale,
+        root=root, enrichment=enrichment,
+    )
 
     if not args.no_hit_count and selected:
         touched = {entry["id"] for _, entry in selected}
@@ -1181,6 +1231,7 @@ def cmd_query(args) -> int:
             f"{name}={scope.get(name)}" for name in ("device", "project", "firmware") if scope.get(name)
         ) or "通用"
         print(f"\n[{item['status']}] {item['id']}  score={item['score']}  {where}")
+        print(f"  来源={item['source_kind']}  验证={item['validation_status']}  chip={item['scope'].get('chip')}")
         print(f"  {item['title']}")
         print(f"  {item['claim']}")
         for evidence in item["evidence"]:
@@ -1451,6 +1502,8 @@ def cmd_lint(args) -> int:
     entry_schemas = {"entry.v1": entry_schema}
     if (root / "schema" / "entry.v2.json").is_file():
         entry_schemas["entry.v2"] = load_schema(root, "entry.v2.json")
+    if (root / "schema" / "entry.v3.json").is_file():
+        entry_schemas["entry.v3"] = load_schema(root, "entry.v3.json")
     index_schema = load_schema(root, "index.v1.json")
     registry = load_registry(root, args.registry)
     if registry is None:
@@ -2265,6 +2318,14 @@ def build_parser() -> argparse.ArgumentParser:
     query.add_argument("--firmware")
     query.add_argument("--skill")
     query.add_argument("--capability")
+    query.add_argument("--chip", help="芯片组合，如 CSK6+ASR582X；默认也命中 MULTI-CHIP")
+    query.add_argument("--exact-chip", action="store_true", help="chip 只命中精确值")
+    query.add_argument("--source-kind", choices=knowledge_canonical.SOURCE_KINDS)
+    query.add_argument("--validation-status",
+                       help="逗号分隔：not_recorded,not_verified,partially_verified,verified,failed")
+    query.add_argument("--tag", help="按 tag 精确匹配，或按 namespace: 前缀匹配")
+    query.add_argument("--legacy-format", choices=("all", "legacy", "native"), default="all")
+    query.add_argument("--include-failed", action="store_true", help="默认不返回 validation_status=failed")
     query.add_argument("--type", choices=ENTRY_TYPES)
     query.add_argument("--top", type=int, default=5)
     query.add_argument("--include-stale", action="store_true", help="包含 stale / superseded")

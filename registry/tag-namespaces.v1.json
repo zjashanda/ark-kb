@@ -1,0 +1,20 @@
+{
+  "schema": "ark.tag-namespaces.v1",
+  "version": "1.0.0",
+  "updated_at": "2026-12-14",
+  "description": "v3 命名空间 tag；旧自由 tag 保留，不追溯改写。",
+  "namespaces": {
+    "chip": { "description": "芯片别名", "multi": true },
+    "project": { "description": "项目", "multi": true },
+    "product-line": { "description": "品类", "multi": true },
+    "capability": { "description": "能力域", "multi": true },
+    "stage": { "description": "研发/测试/量产等阶段", "multi": true },
+    "version-axis": { "description": "git/固件/量产台账/工具/云端", "multi": true },
+    "source": { "description": "来源补充", "multi": true },
+    "validation": { "description": "验证方式或验证范围", "multi": true },
+    "risk": { "description": "high/medium/low 或具体风险", "multi": true },
+    "owner": { "description": "维护人", "multi": true },
+    "validity": { "description": "有效期或复核日期", "multi": true },
+    "link": { "description": "ok/login-required/dead", "multi": true }
+  }
+}

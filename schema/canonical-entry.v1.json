@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zjashanda/ark-kb/schema/canonical-entry.v1.json",
+  "title": "ark.canonical-entry.v1",
+  "description": "搜索、详情、8092/8093 和智能体统一读取视图。不是落盘知识，不替代 entry.v3。",
+  "type": "object",
+  "required": [
+    "canonical_schema",
+    "entry_schema",
+    "id",
+    "type",
+    "title",
+    "claim",
+    "scope",
+    "source_kind",
+    "validation_status",
+    "validation_refs",
+    "validations",
+    "tags",
+    "confidence",
+    "status",
+    "legacy_format",
+    "legacy_reason",
+    "canonical_error"
+  ],
+  "properties": {
+    "canonical_schema": { "const": "ark.canonical-entry.v1" },
+    "entry_schema": { "type": "string", "minLength": 1 },
+    "id": { "type": "string", "minLength": 1 },
+    "type": { "type": "string", "minLength": 1 },
+    "title": { "type": "string", "minLength": 1 },
+    "claim": { "type": "string", "minLength": 1 },
+    "scope": {
+      "type": "object",
+      "required": ["chip", "device", "project", "firmware", "platform"],
+      "properties": {
+        "chip": { "type": "string", "minLength": 1 },
+        "device": { "type": "string", "minLength": 1 },
+        "project": { "type": "string", "minLength": 1 },
+        "firmware": { "type": "string", "minLength": 1 },
+        "platform": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "source_kind": { "type": "string", "minLength": 1 },
+    "validation_status": {
+      "enum": ["not_recorded", "not_verified", "partially_verified", "verified", "failed"]
+    },
+    "validation_refs": { "type": "array" },
+    "validations": { "type": "array" },
+    "tags": { "type": "array" },
+    "attachments": { "type": "array" },
+    "confidence": { "enum": ["high", "medium", "low"] },
+    "status": { "enum": ["pending", "active", "stale", "superseded"] },
+    "legacy_format": { "type": "boolean" },
+    "legacy_reason": { "type": "string" },
+    "canonical_error": { "type": "string" },
+    "enrichment_basis": { "type": "object" },
+    "enrichment_source": { "type": "string" },
+    "ranking": {
+      "type": "object",
+      "properties": {
+        "score": { "type": "integer" },
+        "reasons": { "type": "array", "items": { "type": "string" } },
+        "validation_rank": { "type": "integer" },
+        "status_rank": { "type": "integer" },
+        "legacy_penalty": { "type": "integer" }
+      }
+    }
+  },
+  "additionalProperties": true
+}
