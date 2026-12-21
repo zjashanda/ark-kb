@@ -112,6 +112,11 @@
         "additionalProperties": false
       }
     },
+    "tool_refs": {
+      "type": "array",
+      "description": "任务实际使用并已上架的工具/固件/脚本引用；只写元数据与 OSS 定位，不内嵌二进制。",
+      "items": { "$ref": "#/$defs/tool_ref" }
+    },
     "attachments": {
       "type": "array",
       "items": { "$ref": "#/$defs/attachment" }
@@ -181,6 +186,29 @@
         "verifier": { "type": "string", "minLength": 1 },
         "scope": { "type": "object" },
         "note": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "tool_ref": {
+      "type": "object",
+      "required": ["id", "kind", "tier", "version", "file", "sha256", "bytes", "oss_key", "usage"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{1,79}$" },
+        "kind": { "enum": ["tool", "firmware", "package", "dataset", "script"] },
+        "tier": { "enum": ["burner", "knowledge"] },
+        "version": { "type": "string", "minLength": 1 },
+        "file": { "type": "string", "minLength": 1 },
+        "bytes": { "type": "integer", "minimum": 1 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "platform": { "type": "string" },
+        "target_chip": { "type": "string" },
+        "oss_key": { "type": "string", "minLength": 1 },
+        "oss_url": { "type": "string" },
+        "usage": { "type": "string", "minLength": 3 },
+        "expected_md5": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+        "interpreter": { "type": "string" },
+        "entrypoint": { "type": "string" },
+        "dependencies": { "type": "array", "items": { "type": "string" } }
       },
       "additionalProperties": false
     },
