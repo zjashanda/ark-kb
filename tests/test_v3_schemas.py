@@ -74,5 +74,25 @@ class V3SchemaTests(unittest.TestCase):
         self.assertEqual(kb.validate(view, schema), [])
 
 
+    def test_candidate_gap_fields_declared(self):
+        import json
+        schema = json.loads((REPO / "schema" / "candidate.v3.json").read_text(encoding="utf-8"))
+        props = schema["properties"]
+        self.assertIn("extraction_gaps", props)
+        self.assertIn("inventory", props)
+        gap_kinds = props["extraction_gaps"]["items"]["properties"]["kind"]["enum"]
+        self.assertEqual(
+            gap_kinds,
+            ["evidence_insufficient", "content_conflict", "untrusted_source",
+             "sensitive", "no_reuse_value", "other"],
+        )
+        statuses = props["inventory"]["items"]["properties"]["status"]["enum"]
+        self.assertEqual(
+            statuses,
+            ["uploaded", "asset_reused", "reference_only",
+             "pending_missing", "security_excluded"],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

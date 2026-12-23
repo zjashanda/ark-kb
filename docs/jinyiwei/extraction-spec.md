@@ -14,6 +14,9 @@
 - 回执必须包含：`group_id / batch_id / trace_id / snapshot_id / snapshot_sha256 / file_count / total_bytes / add|replace|reuse / state`。
 - 触发：每任务收尾自动一次；每日 21:00 兜底；可经 Mika/智能体手动触发。
 - 旧 `/storage/v1/objects` 与旧 batch 只作历史兼容；旧 batch 不会自动生成 snapshot，8091 会标 `legacy_no_snapshot`，不能进入正式提炼。
+- **上传前盘点（2.9.35 增补）**：上传前盘点本次任务可见的可复用材料——工具（路径/版本/sha256）、脚本、配置与 profile、调试参数与时序调整过程、测试方案与判定、原始日志、结果目录、附件、会话中已确认但未落文件的方法、已有知识中可复用但未引用的条目。
+- 每项标 `uploaded`、`asset_reused`、`reference_only`、`pending_missing`、`security_excluded` 并写理由；宁可保留可复用材料，也不能静默丢弃。无法判断标 `pending_missing` 并写缺口。
+- 检索未命中不等于不存在：按芯片/项目/设备/工具/版本扩词重查，仍无结果才记 `NO_KNOWLEDGE_HIT`；426/超时/服务异常不算未命中。
 
 ## 二、提炼（翰林院·编修，linux003）
 
@@ -23,7 +26,9 @@
 - 旧路径 `/srv/storage/ark/artifacts/ark-storage/evidence/noahsark/<node>/<task>/<run>/` 只用于历史证据；新知识包以 snapshot 为准。
 - **清单快照**：扫目录 + 比对台账，生成本轮清单 `lists/<ts>.json`；清单即本轮边界，之后新上传留到下一份。
 - **不漏**：每个 run 输出覆盖率报告（`total_lines / matched_by_tag / unmatched`），unmatched 逐条判定。
-- **交叉验证**：`tool.log` 每个判定值必须在原始串口日志找到对应行；对不上则记"证据不足"，不进候选。
+- **交叉验证**：`tool.log` 每个判定值必须在原始串口日志找到对应行。
+- **缺口保留（2.9.35 增补）**：证据不足但来源真实的内容保留为候选并写 `extraction_gaps`，不得直接丢弃。`kind` 取 `evidence_insufficient`/`content_conflict`/`untrusted_source`/`sensitive`/`no_reuse_value`/`other`，每个 gap 写 `detail` + `source_ref`（快照路径或条目 ID）。
+- 盘点表随候选提交到 `inventory`：`item`、`kind`、`status`、`reason`；未上传的材料也要有状态。
 - **产出**：按 run 一条主候选；正常 → `method`，失败/异常 → `bug`（附"下次如何避免"）。
 - **时间维度**：`observed_at` 用设备内层时间；同 run 多 result 按时间分别写；允许不同时间重复并存，不因相似而跳过。
 - **提交**：候选写 `candidates/<run>_<ts>.json`，建 Issue 交 `翰林院·bszT14`，标题 `[待质检] <task>/<run> · <title>`。
@@ -41,6 +46,8 @@
 | S4 影响面 | profile/config 类给 diff 与受影响项目 |
 
 通过 → 进「知识审核」Issue；不通过 → 退回编修并写明原因。
+
+**分类（2.9.35 增补）**：每个问题只归一类——证据不足 / 内容矛盾 / 来源不可信 / 敏感越权 / 无复用价值。证据不足退回补证或保留候选并标 gap；内容矛盾要求双证据；来源不可信拒绝；敏感越权标 `security_excluded`；无复用价值写理由后归档。自动化只校验字段、来源、SHA、任务关联和状态，不把检索未命中当成不存在。
 
 ## 四、审批与入库
 

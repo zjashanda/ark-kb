@@ -86,6 +86,35 @@
     "snapshot_id": { "type": "string" },
     "snapshot_sha256": { "type": "string" },
     "basis_batch_ids": { "type": "array", "items": { "type": "string" } },
+    "extraction_gaps": {
+      "type": "array",
+      "description": "证据不足但来源真实时保留候选的缺口记录；不得用缺口替代证据。",
+      "items": {
+        "type": "object",
+        "required": ["kind", "detail"],
+        "properties": {
+          "kind": { "enum": ["evidence_insufficient", "content_conflict", "untrusted_source", "sensitive", "no_reuse_value", "other"] },
+          "detail": { "type": "string", "minLength": 1 },
+          "source_ref": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "inventory": {
+      "type": "array",
+      "description": "上传前盘点结果；未上传的可复用材料也要有状态。",
+      "items": {
+        "type": "object",
+        "required": ["item", "kind", "status"],
+        "properties": {
+          "item": { "type": "string", "minLength": 1 },
+          "kind": { "type": "string", "minLength": 1 },
+          "status": { "enum": ["uploaded", "asset_reused", "reference_only", "pending_missing", "security_excluded"] },
+          "reason": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
     "used_file_refs": { "type": "array", "items": { "type": "string" } }
   },
   "additionalProperties": true
