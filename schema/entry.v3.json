@@ -56,6 +56,13 @@
         "NA-SOURCE-KIND-NOT-RECORDED"
       ]
     },
+    "source_kind_registered": { "type": "boolean" },
+    "knowledge_form": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,63}$"
+    },
+    "knowledge_form_registered": { "type": "boolean" },
+    "source_kind_policy_version": { "type": "string", "minLength": 1 },
     "validation_status": {
       "enum": ["not_recorded", "not_verified", "partially_verified", "verified", "failed"]
     },

@@ -61,6 +61,20 @@ class V3SchemaTests(unittest.TestCase):
         broken.pop("source_kind")
         self.assertTrue(kb.validate(broken, schema))
 
+    def test_entry_v3_accepts_promotion_producer_fields(self):
+        schema = kb.load_schema(REPO, "entry.v3.json")
+        producer = entry_v3()
+        producer.update({
+            "source_kind_registered": True,
+            "knowledge_form": "runbook",
+            "knowledge_form_registered": True,
+            "source_kind_policy_version": "2026-12-17.1",
+        })
+        self.assertEqual(kb.validate(producer, schema), [])
+        for name in ("source_kind_registered", "knowledge_form",
+                     "knowledge_form_registered", "source_kind_policy_version"):
+            self.assertIn(name, schema["properties"])
+
     def test_candidate_v3_valid_and_validation_ref_shape(self):
         schema = kb.load_schema(REPO, "candidate.v3.json")
         self.assertEqual(kb.validate(candidate_v3(), schema), [])
